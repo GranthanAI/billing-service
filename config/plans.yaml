@@ -1,4 +1,4 @@
-catalog_version: 2026-11-22-think-longer
+catalog_version: 2026-11-29-free-gemini-fallback
 currency: INR
 gst_inclusive: true
 # Each group lists its models in picker order: id, display label, provider.
@@ -42,7 +42,7 @@ plans:
     rank: 0
     default_group: fast
     default_model: openai/gpt-oss-120b   # the picker starts here: answers run on the 120b bucket, analysis and memory on 20b
-    models: {groups: [fast], extra: [openai/gpt-oss-120b, claude-haiku-5-5, gpt-6-luna]}
+    models: {groups: [fast], extra: [openai/gpt-oss-120b, claude-haiku-5-5, gpt-6-luna, gemini-3.5-flash-lite]}
     limits: *free_limits
 
   - code: pro
