@@ -71,19 +71,23 @@ class Settings(BaseSettings):
 
     payment_gateway: Literal["razorpay", "fake"] = "razorpay"
     payg_enabled: bool = False
-    # llm-service, for GET /internal/models/availability (models.availability job). Empty URL = the job does nothing.
+    # llm-service, for GET /internal/models/availability (models.availability job). Empty URL = the
+    # job does nothing.
     llm_service_url: str = ""
     llm_service_token: str = ""
     plans_file: str = "/app/config/plans.yaml"
     grace_days: int = 3
     # When set, the grace period is this many seconds and GRACE_DAYS is ignored (simulation runs).
     grace_period_seconds: int | None = Field(None, ge=1)
-    min_start_lead_seconds: int = Field(600, ge=0)  # Razorpay wants start_at in the future; the dev simulator's 10-minute month needs less
+    min_start_lead_seconds: int = Field(
+        600, ge=0
+    )  # Razorpay wants start_at in the future; the dev simulator's 10-minute month needs less
     checkout_abandon_hours: int = Field(24, ge=1)
     razorpay_total_count_month: int = Field(120, ge=1)
     razorpay_total_count_year: int = Field(10, ge=1)
     hold_ttl_seconds: int = 600
-    # Messages one user may send per minute, every plan. Unset = the catalog value (payg.max_messages_per_minute, 30); -1 = off.
+    # Messages one user may send per minute, every plan. Unset = the catalog value
+    # (payg.max_messages_per_minute, 30); -1 = off.
     max_messages_per_minute: int | None = Field(None, ge=-1)
     day_counter_ttl_seconds: int = 172_800
     month_counter_ttl_seconds: int = 40 * 86_400
@@ -163,9 +167,13 @@ def check_email_config(mode: str, environment: str, smtp_host: str, email_from: 
 
 
 def check_org_service_config(url: str, token: str, environment: str) -> None:
-    """Production needs organisation-service: without ORG_SERVICE_URL nobody is a member of any organisation (the org plan is
-    never granted), and without ORG_SERVICE_TOKEN every call to it is refused. Both are required there."""
+    """Production needs organisation-service: without ORG_SERVICE_URL nobody is a member of any
+    organisation (the org plan is
+    never granted), and without ORG_SERVICE_TOKEN every call to it is refused. Both are required
+    there."""
     if normalise_environment(environment) == "production":
-        missing = [n for n, v in (("ORG_SERVICE_URL", url), ("ORG_SERVICE_TOKEN", token)) if not v.strip()]
+        missing = [
+            n for n, v in (("ORG_SERVICE_URL", url), ("ORG_SERVICE_TOKEN", token)) if not v.strip()
+        ]
         if missing:
             raise ValueError(f"{' and '.join(missing)} must be set when ENVIRONMENT=production")

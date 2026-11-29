@@ -1,6 +1,9 @@
-"""L1: an explicitly requested Advanced ("best") model after the daily Advanced allowance is ALLOWED,
-downgraded to Smart (limit.best_switched), and granted_model is a Smart model the plan includes (or empty),
-never the Advanced model that was asked for. reserve.lua runs on the dev Valkey (database 14, unique users)."""
+"""L1: an explicitly requested Advanced ("best") model after the daily Advanced allowance is
+ALLOWED,
+downgraded to Smart (limit.best_switched), and granted_model is a Smart model the plan includes (or
+empty),
+never the Advanced model that was asked for. reserve.lua runs on the dev Valkey (database 14, unique
+users)."""
 
 import os
 from datetime import UTC, datetime
@@ -41,11 +44,11 @@ class Catalog:
 
 def entitlement(groups, best_per_day, extra=()):  # type: ignore[no-untyped-def]
     pv = SimpleNamespace(id=uuid4(), plan_code="pro", default_group=ModelGroup.SMART)
-    limits = SimpleNamespace(
-        messages_per_day=60, best_per_day=best_per_day, context_tokens=64000
-    )
+    limits = SimpleNamespace(messages_per_day=60, best_per_day=best_per_day, context_tokens=64000)
     return SimpleNamespace(
-        grant=SimpleNamespace(plan_version=pv, billing_account_id=uuid4(), source=GrantSource.SUBSCRIPTION),
+        grant=SimpleNamespace(
+            plan_version=pv, billing_account_id=uuid4(), source=GrantSource.SUBSCRIPTION
+        ),
         limits=limits,
         allowed_groups=frozenset(groups),
         extra_models=frozenset(extra),
@@ -83,22 +86,30 @@ def make(client, ent):  # type: ignore[no-untyped-def]
     )
 
 
-async def test_explicit_advanced_after_the_allowance_is_downgraded_to_a_plan_smart_model(env) -> None:  # type: ignore[no-untyped-def]
+async def test_explicit_advanced_after_the_allowance_is_downgraded_to_a_plan_smart_model(
+    env,
+) -> None:  # type: ignore[no-untyped-def]
     ent = entitlement({ModelGroup.FAST, ModelGroup.SMART, ModelGroup.BEST}, 2)
     svc, u = make(env, ent), uuid4()
     for i in range(2):
         r = await svc.check_and_reserve(
-            CheckAndReserveRequest(u, f"l1adv-{u}-{i}", ReserveKind.MESSAGE, requested_model="claude-sonnet-5-5")
+            CheckAndReserveRequest(
+                u, f"l1adv-{u}-{i}", ReserveKind.MESSAGE, requested_model="claude-sonnet-5-5"
+            )
         )
         assert r.allowed and r.granted_group is ModelGroup.BEST and not r.downgraded
         assert r.granted_model == "claude-sonnet-5-5"
     r = await svc.check_and_reserve(
-        CheckAndReserveRequest(u, f"l1adv-{u}-3", ReserveKind.MESSAGE, requested_model="gpt-6.1-sol")
+        CheckAndReserveRequest(
+            u, f"l1adv-{u}-3", ReserveKind.MESSAGE, requested_model="gpt-6.1-sol"
+        )
     )
     assert r.allowed and r.downgraded
     assert r.message_key == "limit.best_switched"
     assert r.granted_group is ModelGroup.SMART
-    assert r.granted_model == "openai/gpt-oss-120b"  # a Smart model, never the Advanced one asked for
+    assert (
+        r.granted_model == "openai/gpt-oss-120b"
+    )  # a Smart model, never the Advanced one asked for
     assert r.granted_model not in ("gpt-6.1-sol", "claude-sonnet-5-5")
 
 
@@ -107,7 +118,9 @@ async def test_downgraded_model_is_one_the_plan_includes(env) -> None:  # type: 
     ent = entitlement({ModelGroup.FAST, ModelGroup.BEST}, 0, extra={"claude-haiku-5-5"})
     svc, u = make(env, ent), uuid4()
     r = await svc.check_and_reserve(
-        CheckAndReserveRequest(u, f"l1adv-{u}-1", ReserveKind.MESSAGE, requested_model="claude-sonnet-5-5")
+        CheckAndReserveRequest(
+            u, f"l1adv-{u}-1", ReserveKind.MESSAGE, requested_model="claude-sonnet-5-5"
+        )
     )
     assert r.allowed and r.downgraded and r.granted_group is ModelGroup.SMART
     assert r.granted_model == "claude-haiku-5-5"

@@ -1,4 +1,5 @@
-"""B4b: 30 messages a minute, every plan. The Lua script runs on the dev Valkey (database 14, unique users, cleaned up);
+"""B4b: 30 messages a minute, every plan. The Lua script runs on the dev Valkey (database 14, unique
+users, cleaned up);
 the reserve wrapper runs against an in-memory counter that has the same semantics."""
 
 import os
@@ -77,7 +78,8 @@ async def test_giving_the_minute_back_frees_a_slot(counters) -> None:  # type: i
 
 
 class MemCounters:
-    """The same rules as rate.lua, in memory, plus a record of whether the daily reserve was reached."""
+    """The same rules as rate.lua, in memory, plus a record of whether the daily reserve was
+    reached."""
 
     def __init__(self) -> None:
         self.n: dict[tuple, int] = {}

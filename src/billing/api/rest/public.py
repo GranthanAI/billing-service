@@ -40,7 +40,8 @@ def _plan_json(rec: PlanVersionRecord, payg: dict[str, Any] | None = None) -> di
 
 @router.get("/gst-states")
 async def gst_states_list() -> JSONResponse:
-    """The GST state codes billing accepts (public; changes almost never, so it is cacheable for a day)."""
+    """The GST state codes billing accepts (public; changes almost never, so it is cacheable for a
+    day)."""
     return JSONResponse(
         {"states": gst_states()}, headers={"Cache-Control": "public, max-age=86400"}
     )

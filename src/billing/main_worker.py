@@ -33,17 +33,17 @@ from billing.adapters.valkey.entitlement_cache import ValkeyEntitlementCache
 from billing.app.entitlements import EntitlementService
 from billing.app.gauges import sample_gauges
 from billing.app.invoices import InvoiceService
+from billing.app.model_availability import ModelAvailability
 from billing.app.org_membership import OrgMembershipService
 from billing.app.usage import NO_PAYG, UsageService
 from billing.app.user_deletion import UserDeletionService
 from billing.app.webhooks import EventApplier
+from billing.jobs.handlers import availability as availability_job
 from billing.jobs.handlers import billing as billing_jobs
 from billing.jobs.handlers import email as email_jobs  # noqa: F401  (registers email.send)
 from billing.jobs.handlers import entitlements as entitlement_jobs  # noqa: F401
 from billing.jobs.handlers import finance as finance_jobs
 from billing.jobs.handlers import holds as holds_job
-from billing.jobs.handlers import availability as availability_job
-from billing.app.model_availability import ModelAvailability
 from billing.jobs.handlers import invoices as invoice_jobs  # noqa: F401  (registers handlers)
 from billing.jobs.handlers import lifecycle as lifecycle_jobs
 from billing.jobs.handlers import orgs as org_jobs

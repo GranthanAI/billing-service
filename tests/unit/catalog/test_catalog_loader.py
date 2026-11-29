@@ -59,15 +59,28 @@ def test_real_catalog_matches_the_workbook() -> None:
 def test_seed_prices_cover_exactly_the_catalog_models() -> None:
     spec = load_catalog(ROOT / "config" / "plans.yaml")
     seed = load_model_prices(ROOT / "config" / "seed" / "model_prices.yaml")
-    # Every catalog model has a price. Price rows may exist for models that are deliberately not listed yet:
-    # gemini-3.1-pro (preview only at Google; re-add it to plans.yaml when a GA id exists, no new price needed).
-    unlisted_but_priced = {"gemini-3.1-pro", "gpt-6-astra", "gemini-2.5-flash-lite", "gemini-2.5-flash", "qwen/qwen3.8-27b"}  # priced, not offered
+    # Every catalog model has a price. Price rows may exist for models that are deliberately not
+    # listed yet:
+    # gemini-3.1-pro (preview only at Google; re-add it to plans.yaml when a GA id exists, no new
+    # price needed).
+    unlisted_but_priced = {
+        "gemini-3.1-pro",
+        "gpt-6-astra",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "qwen/qwen3.8-27b",
+    }  # priced, not offered
     assert {p.model for p in seed} - unlisted_but_priced == spec.all_models()
     assert unlisted_but_priced <= {p.model for p in seed}
     group_of = spec.group_of()
-    latest = {p.model: p for p in sorted(seed, key=lambda r: r.effective_from)}   # a model may have older rows (a group move)
+    latest = {
+        p.model: p for p in sorted(seed, key=lambda r: r.effective_from)
+    }  # a model may have older rows (a group move)
     assert all(group_of[m] == p.group for m, p in latest.items() if m not in unlisted_but_priced)
-    assert latest["gemini-3.1-flash-lite"].group.value == "fast" and latest["gemini-3.5-flash-lite"].group.value == "smart"
+    assert (
+        latest["gemini-3.1-flash-lite"].group.value == "fast"
+        and latest["gemini-3.5-flash-lite"].group.value == "smart"
+    )
     haiku = next(p for p in seed if p.model == "claude-haiku-5-5")
     assert (haiku.input_usd_per_m, haiku.output_usd_per_m) == (Decimal("0.10"), Decimal("0.50"))
     assert all(p.effective_from.utcoffset() is not None for p in seed)
@@ -203,8 +216,12 @@ def test_price_book_membership() -> None:
             "plan 'free': default_group: unknown model group 'turbo'",
         ),
         (
-            "rank: 2\n    default_group: smart\n    default_model: openai/gpt-oss-120b   # the picker starts here: answers run on the 120b bucket, analysis and memory on 20b\n    prices: {month: 149900",
-            "rank: 2\n    default_group: best\n    default_model: openai/gpt-oss-120b   # the picker starts here: answers run on the 120b bucket, analysis and memory on 20b\n    prices: {month: 149900",
+            "rank: 2\n    default_group: smart\n    default_model: openai/gpt-oss-120b   # the "
+            "picker starts here: answers run on the 120b bucket, analysis and memory on 20b\n    "
+            "prices: {month: 149900",
+            "rank: 2\n    default_group: best\n    default_model: openai/gpt-oss-120b   # the "
+            "picker starts here: answers run on the 120b bucket, analysis and memory on 20b\n    "
+            "prices: {month: 149900",
             "default_group must not be 'best'",
         ),
         # 6. payg
@@ -266,7 +283,9 @@ def test_checksum_changes_on_price_and_limit_edits() -> None:
     assert seats[("org_pro", OrgVariant.COLLEGE)] != base[("org_pro", OrgVariant.COLLEGE)]
     groups = checksums(
         edit(
-            "default_group: smart\n    default_model: openai/gpt-oss-120b   # the picker starts here: answers run on the 120b bucket, analysis and memory on 20b\n    prices: {month: 49900, year: 499000}\n"
+            "default_group: smart\n    default_model: openai/gpt-oss-120b   # the picker starts "
+            "here: answers run on the 120b bucket, analysis and memory on 20b\n    prices: "
+            "{month: 49900, year: 499000}\n"
             "    models: {groups: [fast, smart, best]}",
             "default_group: fast\n    prices: {month: 49900, year: 499000}\n"
             "    models: {groups: [fast]}",
@@ -307,9 +326,18 @@ def test_default_group_joins_the_checksum_but_labels_do_not() -> None:
 # --- Pay as you Go limits (plan sheet) -------------------------------------------------------
 
 PAYG_LIMITS = {
-    "messages_per_day": -1, "best_per_day": -1, "branches_per_tree": -1, "messages_per_conversation": -1,
-    "memory_facts": -1, "context_tokens": -1, "documents_per_tree": -1, "file_size_mb": 100,
-    "youtube_per_month": -1, "storage_mb": -1, "custom_modes": -1, "mode_instruction_chars": 8000,
+    "messages_per_day": -1,
+    "best_per_day": -1,
+    "branches_per_tree": -1,
+    "messages_per_conversation": -1,
+    "memory_facts": -1,
+    "context_tokens": -1,
+    "documents_per_tree": -1,
+    "file_size_mb": 100,
+    "youtube_per_month": -1,
+    "storage_mb": -1,
+    "custom_modes": -1,
+    "mode_instruction_chars": 8000,
     "think_longer_per_day": 0,
 }
 
@@ -355,12 +383,18 @@ def test_a_price_row_may_carry_its_own_effective_from(tmp_path):
     f.write_text(
         "effective_from: 2026-10-25T00:00:00+05:30\nmodels:\n"
         "  - {model: a, provider: google, group: fast, input: 0.1, output: 0.4}\n"
-        "  - {model: a, provider: google, group: smart, input: 0.2, output: 0.5, effective_from: 2026-11-19T00:00:00+05:30}\n",
+        "  - "
+        "{model: a, provider: google, group: smart, input: 0.2, output: 0.5, "
+        "effective_from: 2026-11-19T00:00:00+05:30}\n",
         encoding="utf-8",
     )
     rows = load_model_prices(f)
     assert [(r.group.value, r.effective_from.day) for r in rows] == [("fast", 25), ("smart", 19)]
-    f.write_text("effective_from: 2026-10-25T00:00:00+05:30\nmodels:\n  - {model: a, provider: g, group: fast, input: 1, output: 1, effective_from: 2026-11-19}\n", encoding="utf-8")
+    f.write_text(
+        "effective_from: 2026-10-25T00:00:00+05:30\nmodels:\n  - "
+        "{model: a, provider: g, group: fast, input: 1, output: 1, effective_from: 2026-11-19}\n",
+        encoding="utf-8",
+    )
     with pytest.raises(CatalogError, match="effective_from"):
         load_model_prices(f)
 
@@ -372,30 +406,53 @@ def test_default_model_is_read_checked_and_changes_the_checksum_only_when_set():
     assert [by[c].default_model for c in ("free", "pro", "max")] == ["openai/gpt-oss-120b"] * 3
     assert by["org_pro"].default_model is None and spec.payg is not None
     # a plan without one keeps its old checksum shape (nothing else changed)
-    no_default = TEXT.replace("    default_model: openai/gpt-oss-120b   # the picker starts here: answers run on the 120b bucket, analysis and memory on 20b\n", "")
-    assert checksums(no_default)[("org_pro", OrgVariant.COLLEGE)] == base[("org_pro", OrgVariant.COLLEGE)]
+    no_default = TEXT.replace(
+        "    default_model: openai/gpt-oss-120b   # the picker starts here: answers run on the "
+        "120b bucket, analysis and memory on 20b\n",
+        "",
+    )
+    assert (
+        checksums(no_default)[("org_pro", OrgVariant.COLLEGE)]
+        == base[("org_pro", OrgVariant.COLLEGE)]
+    )
     assert checksums(no_default)[("free", None)] != base[("free", None)]
     with pytest.raises(CatalogError, match="not a model the plan includes"):
-        parse(TEXT.replace("default_model: openai/gpt-oss-120b", "default_model: claude-sonnet-5-5", 1))
+        parse(
+            TEXT.replace(
+                "default_model: openai/gpt-oss-120b", "default_model: claude-sonnet-5-5", 1
+            )
+        )
 
 
-def test_gemini_3_8_flash_replaces_the_deprecated_2_5_flash_in_smart_with_a_price_change_from_2027():
+def test_gemini_3_8_flash_replaces_the_deprecated_2_5_flash_in_smart_with_a_2027_price_change():
     spec = load_catalog(ROOT / "config" / "plans.yaml")
     smart = [e.id for e in spec.model_entries() if e.group is ModelGroup.SMART]
     assert "gemini-3.8-flash" in smart and "gemini-2.5-flash" not in smart
     seed = load_model_prices(ROOT / "config" / "seed" / "model_prices.yaml")
-    rows = sorted((r for r in seed if r.model == "gemini-3.8-flash"), key=lambda r: r.effective_from)
-    assert [(str(r.input_usd_per_m), str(r.output_usd_per_m), r.effective_from.year) for r in rows] == [("0.75", "3.75", 2026), ("1.5", "7.5", 2027)]
-    assert any(r.model == "gemini-2.5-flash" for r in seed)           # the old rows are kept
+    rows = sorted(
+        (r for r in seed if r.model == "gemini-3.8-flash"), key=lambda r: r.effective_from
+    )
+    assert [
+        (str(r.input_usd_per_m), str(r.output_usd_per_m), r.effective_from.year) for r in rows
+    ] == [("0.75", "3.75", 2026), ("1.5", "7.5", 2027)]
+    assert any(r.model == "gemini-2.5-flash" for r in seed)  # the old rows are kept
 
 
 def test_the_groq_helper_model_has_a_cost_only_price_row_and_is_offered_in_no_plan():
     spec = load_catalog(ROOT / "config" / "plans.yaml")
     seed = load_model_prices(ROOT / "config" / "seed" / "model_prices.yaml")
     row = next(r for r in seed if r.model == "qwen/qwen3.8-27b")
-    assert (str(row.input_usd_per_m), str(row.output_usd_per_m), row.provider) == ("0.8", "4.0", "groq")
-    assert "qwen/qwen3.8-27b" not in spec.all_models()                    # usage.metered can price it; no plan offers it
-    assert {"openai/gpt-oss-20b", "openai/gpt-oss-120b"} <= {r.model for r in seed}   # the other models used already have rows
+    assert (str(row.input_usd_per_m), str(row.output_usd_per_m), row.provider) == (
+        "0.8",
+        "4.0",
+        "groq",
+    )
+    assert (
+        "qwen/qwen3.8-27b" not in spec.all_models()
+    )  # usage.metered can price it; no plan offers it
+    assert {"openai/gpt-oss-20b", "openai/gpt-oss-120b"} <= {
+        r.model for r in seed
+    }  # the other models used already have rows
 
 
 # --- think longer: the daily limit and the model flag ----------------------------------------
@@ -453,11 +510,26 @@ def test_a_stored_plan_row_without_the_think_limit_reads_as_zero() -> None:
 
     old = {k: v for k, v in asdict(plans.PRO.limits).items() if k != "think_longer_per_day"}
     row = SimpleNamespace(
-        id=uuid4(), plan_code="pro", version=1, rank=1, variant=None, price_month_paise=49900,
-        price_year_paise=499000, limits=old, allowed_models=["group:fast"], default_group="fast",
+        id=uuid4(),
+        plan_code="pro",
+        version=1,
+        rank=1,
+        variant=None,
+        price_month_paise=49900,
+        price_year_paise=499000,
+        limits=old,
+        allowed_models=["group:fast"],
+        default_group="fast",
         min_seats=None,
     )
-    for name in ("effective_from", "retired_at", "checksum", "razorpay_plan_month", "razorpay_plan_year", "gateway_kind"):
+    for name in (
+        "effective_from",
+        "retired_at",
+        "checksum",
+        "razorpay_plan_month",
+        "razorpay_plan_year",
+        "gateway_kind",
+    ):
         setattr(row, name, None)
     rec = _record(row)
     assert rec.plan.limits.think_longer_per_day == 0
@@ -466,6 +538,7 @@ def test_a_stored_plan_row_without_the_think_limit_reads_as_zero() -> None:
 
 def test_an_old_cache_entry_without_the_think_limit_reads_as_zero() -> None:
     import json
+
     from billing.adapters.valkey.entitlement_cache import decode, encode
     from billing.domain.entitlements import Entitlement, Grant, GrantSource
     from tests.support import plans

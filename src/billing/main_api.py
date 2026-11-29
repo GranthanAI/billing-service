@@ -39,12 +39,12 @@ from billing.api.rest.public import router as public_router
 from billing.api.rest.sim import install_sim_routes
 from billing.api.rest.wallet import router as wallet_router
 from billing.api.rest.webhooks import router as webhook_router
-from billing.app.model_availability import ModelAvailability
 from billing.app.account_views import AccountViews
 from billing.app.admin import AdminService
 from billing.app.catalog_admin import CatalogAdminService
 from billing.app.context import correlation_id_var
 from billing.app.entitlements import EntitlementService, ModelCatalog
+from billing.app.model_availability import ModelAvailability
 from billing.app.model_picker import ModelPicker
 from billing.app.reserve import ReserveService
 from billing.app.settlements import SettlementService
@@ -173,7 +173,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         storage = make_storage(settings)
         app.state.catalog_admin = CatalogAdminService(
-            uow_factory,  # the application role: migration 0022 grants exactly what a publish writes
+            # the application role: migration 0022 grants exactly what a publish writes
+            uow_factory,
             clock,
             ids,
             gateway,

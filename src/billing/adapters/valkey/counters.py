@@ -206,14 +206,20 @@ class ValkeyCounters:
         data: dict[str, str] = await aw(self._c.hgetall(keys.day_counters_for(user_id, day)))
         return {k: int(v) for k, v in data.items()}
 
-    DELETED_USERS = "usr:deleted"  # sorted set: user id -> deletion time (not a per-user key, so erase_user keeps it)
+    # sorted set: user id -> deletion time (not a per-user key, so erase_user keeps it)
+    DELETED_USERS = "usr:deleted"
 
     async def mark_user_deleted(self, user_id: UUID, now: datetime) -> None:
         await self._c.zadd(self.DELETED_USERS, {str(user_id): now.timestamp()})
-        await self._c.zremrangebyscore(self.DELETED_USERS, 0, now.timestamp() - 30 * 86_400)  # a month is far more than the 48 h of counters
+        await self._c.zremrangebyscore(
+            self.DELETED_USERS, 0, now.timestamp() - 30 * 86_400
+        )  # a month is far more than the 48 h of counters
 
     async def deleted_users(self, since: datetime) -> set[UUID]:
-        return {UUID(m) for m in await self._c.zrangebyscore(self.DELETED_USERS, since.timestamp(), "+inf")}
+        return {
+            UUID(m)
+            for m in await self._c.zrangebyscore(self.DELETED_USERS, since.timestamp(), "+inf")
+        }
 
     async def erase_user(self, user_id: UUID) -> int:
         removed = 0
@@ -291,7 +297,10 @@ class ValkeyCounters:
         await self._write(keys.month_counters_for(user_id, year, month), counts, self._month_ttl)
 
     async def _write(self, key: str, counts: dict[str, int], ttl: int) -> None:
-        mapping = {**counts, "total": sum(v for k, v in counts.items() if k != "manim")}  # a Manim render is not a chat message
+        mapping = {
+            **counts,
+            "total": sum(v for k, v in counts.items() if k != "manim"),
+        }  # a Manim render is not a chat message
         async with self._c.pipeline(transaction=True) as pipe:
             pipe.delete(key)
             pipe.hset(key, mapping=mapping)

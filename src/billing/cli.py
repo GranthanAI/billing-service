@@ -66,7 +66,8 @@ def _gateway(settings: CliSettings, engine: AsyncEngine | None = None) -> PlanGa
 async def _active_catalog(
     engine: AsyncEngine, path: Path, force_yaml: bool
 ) -> tuple[CatalogSpec, str]:
-    """The catalog to sync: the published one when there is one (it wins over plans.yaml), else the YAML file."""
+    """The catalog to sync: the published one when there is one (it wins over plans.yaml), else the
+    YAML file."""
     yaml_spec = load_catalog(path)  # always validated, even when it is not the one used
     if force_yaml:
         return yaml_spec, f"yaml ({path}), forced with --yaml"
@@ -77,7 +78,8 @@ async def _active_catalog(
     spec = parse_catalog(row["catalog"])
     return (
         spec,
-        f"published draft (catalog_version {spec.catalog_version}, published {row['published_at']:%Y-%m-%d %H:%M})",
+        f"published draft (catalog_version {spec.catalog_version}, published "
+        f"{row['published_at']:%Y-%m-%d %H:%M})",
     )
 
 

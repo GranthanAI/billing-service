@@ -86,7 +86,8 @@ class SqlAccountRepo:
         gstin: str | None,
         legal_name: str | None,
     ) -> None:
-        """The customer's own change: unlike a checkout it can also clear the GSTIN and the legal name."""
+        """The customer's own change: unlike a checkout it can also clear the GSTIN and the legal
+        name."""
         await self._c.execute(
             sa.update(t)
             .where(t.c.id == account_id)

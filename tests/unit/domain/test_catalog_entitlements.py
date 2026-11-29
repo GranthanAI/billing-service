@@ -23,7 +23,7 @@ def g(source: GrantSource, pv: object, **kw: object) -> Grant:
 def test_fixture_limits() -> None:
     assert plans.FREE.limits.messages_per_day == 25
     assert plans.PRO.limits.context_tokens == 64000
-    assert plans.MAX.limits.best_per_day == 12
+    assert plans.MAX.limits.best_per_day == 15
     assert plans.MAX.limits.branches_per_tree == -1
 
 
@@ -49,9 +49,11 @@ def test_price_for_and_models() -> None:
         plans.ORG_PRO.price_for(Interval.MONTH)
     assert plans.FREE.allows_model("openai/gpt-oss-20b", GROUPS)
     assert plans.FREE.allows_model("openai/gpt-oss-120b", GROUPS)  # extra model
-    assert not plans.FREE.allows_model("claude-haiku-5-5", GROUPS)
+    assert plans.FREE.allows_model("claude-haiku-5-5", GROUPS)  # Free lineup since b8b369b
     assert plans.PRO.allows_model("claude-haiku-5-5", GROUPS)
-    assert not plans.PRO.allows_model("claude-sonnet-5-5", GROUPS)
+    assert plans.PRO.allows_model("claude-sonnet-5-5", GROUPS)  # Pro has the best group
+    assert plans.FREE.allows_model("gpt-6-luna", GROUPS)
+    assert not plans.FREE.allows_model("claude-sonnet-5-5", GROUPS)
     assert plans.MAX.allows_model("claude-sonnet-5-5", GROUPS)
     assert not plans.MAX.allows_model("unknown-model", GROUPS)
 

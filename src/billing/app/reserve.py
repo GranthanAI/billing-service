@@ -182,7 +182,8 @@ class ReserveService:
             and self._availability is not None
             and not await self._availability.is_available(req.requested_model)
         ):
-            # an explicit model that cannot answer: refuse, so nothing silently answers with a different model
+            # an explicit model that cannot answer: refuse, so nothing silently answers with a
+            # different model
             return _deny(DenyReason.MODEL_NOT_IN_PLAN, ent, MODEL_UNAVAILABLE_KEY)
         if req.kind is ReserveKind.MESSAGE:
             field = await self._field_for_message(ent, req)
@@ -266,7 +267,8 @@ class ReserveService:
         self, req: CheckAndReserveRequest, ent: Entitlement, downgraded: bool
     ) -> str:
         """The model the plan answers with. A downgraded request (the Advanced allowance is used up)
-        must never keep the Advanced model it named: it gets the first Smart model the plan includes,
+        must never keep the Advanced model it named: it gets the first Smart model the plan
+        includes,
         or "" (llm-service picks inside the granted group) when there is none."""
         if req.kind is not ReserveKind.MESSAGE:
             return ""

@@ -39,10 +39,14 @@ def _record(r: Any) -> PlanVersionRecord:
         allowed_groups=frozenset(
             ModelGroup(m.removeprefix(GROUP_PREFIX)) for m in models if m.startswith(GROUP_PREFIX)
         ),
-        extra_models=frozenset(m for m in models if not m.startswith((GROUP_PREFIX, DEFAULT_PREFIX))),
+        extra_models=frozenset(
+            m for m in models if not m.startswith((GROUP_PREFIX, DEFAULT_PREFIX))
+        ),
         default_group=ModelGroup(r.default_group),
         min_seats=r.min_seats,
-        default_model=next((m.removeprefix(DEFAULT_PREFIX) for m in models if m.startswith(DEFAULT_PREFIX)), None),
+        default_model=next(
+            (m.removeprefix(DEFAULT_PREFIX) for m in models if m.startswith(DEFAULT_PREFIX)), None
+        ),
     )
     return PlanVersionRecord(
         plan=plan,
@@ -110,7 +114,11 @@ class SqlPlanRepo:
         await self._c.execute(sa.update(t).where(t.c.id == plan_version_id).values(retired_at=at))
 
     async def set_gateway_plan_ids(
-        self, plan_version_id: UUID, month: str | None, year: str | None, gateway_kind: str | None = None
+        self,
+        plan_version_id: UUID,
+        month: str | None,
+        year: str | None,
+        gateway_kind: str | None = None,
     ) -> None:
         await self._c.execute(
             sa.update(t)

@@ -1,4 +1,5 @@
-"""F3: the customer's billing profile: validation, future-only effect, audit; and the public GST state list."""
+"""F3: the customer's billing profile: validation, future-only effect, audit; and the public GST
+state list."""
 
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -80,7 +81,8 @@ async def test_a_change_applies_to_future_invoices_only_and_is_audited(env: Env)
     await env.deliver(env.gateway.charge(options.gateway_subscription_id, PRO_MONTH))
     await env.process()
     rows = await env.sql(
-        "SELECT number, customer_state_code, customer_gstin, igst_paise FROM billing.invoices ORDER BY number"
+        "SELECT number, customer_state_code, customer_gstin, igst_paise FROM billing.invoices "
+        "ORDER BY number"
     )
     assert [tuple(r) for r in rows] == [
         ("GA/2627/000001", "10", None, 0),
@@ -88,7 +90,8 @@ async def test_a_change_applies_to_future_invoices_only_and_is_audited(env: Env)
     ]
 
     audit = await env.sql(
-        "SELECT actor_id, action, before, after FROM billing.admin_audit WHERE action = 'billing_profile.update'"
+        "SELECT actor_id, action, before, after FROM billing.admin_audit WHERE action = "
+        "'billing_profile.update'"
     )
     assert len(audit) == 1 and audit[0][0] == env.user
     assert (

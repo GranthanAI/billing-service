@@ -68,7 +68,10 @@ class SqlCatalogRepo:
             ),
             {
                 "i": draft_id, "b": based_on, "c": json.dumps(catalog), "n": note,
-                "d": json.dumps(diff), "m": json.dumps(impact), "w": json.dumps(warnings), "a": actor,
+                "d": json.dumps(diff),
+                "m": json.dumps(impact),
+                "w": json.dumps(warnings),
+                "a": actor,
             },
         )  # fmt: skip
 

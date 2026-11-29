@@ -80,7 +80,9 @@ async def test_me_models_for_a_free_user(stack: Stack, hot: FreshDb) -> None:
     fast, smart = group(body, "fast"), group(body, "smart")
     assert fast["allowed"] and all(m["allowed"] for m in fast["models"])
     assert "upgrade_to" not in fast
-    assert smart["allowed"] and smart["upgrade_to"] == "pro"  # three Smart models are included, the rest is on Pro
+    assert (
+        smart["allowed"] and smart["upgrade_to"] == "pro"
+    )  # three Smart models are included, the rest is on Pro
     allowed_smart = {m["id"] for m in smart["models"] if m["allowed"]}
     assert allowed_smart == {"openai/gpt-oss-120b", "claude-haiku-5-5", "gpt-6-luna"}
     assert group(body, "best")["upgrade_to"] == "pro"

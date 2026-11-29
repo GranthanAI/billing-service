@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from billing.adapters.catalog.yaml_loader import CatalogError, load_catalog
 from billing.adapters.storage import InMemoryStorage, S3Storage
 from billing.app.account_views import AccountViews
-from billing.app.billing_profile import BillingProfileService
 from billing.app.admin import AdminService
+from billing.app.billing_profile import BillingProfileService
 from billing.app.catalog_spec import CatalogSpec, PaygSpec
 from billing.app.config import BillingConfig, BillingContext
 from billing.app.ports import Clock, IdGenerator, ObjectStorage, PaymentGateway, UnitOfWork
@@ -28,7 +28,8 @@ _ACTIVE_SPEC: CatalogSpec | None = None
 
 
 def set_active_spec(spec: CatalogSpec | None) -> None:
-    """The published catalog (when there is one) wins over plans.yaml for payg prices, packs and limits."""
+    """The published catalog (when there is one) wins over plans.yaml for payg prices, packs and
+    limits."""
     global _ACTIVE_SPEC  # noqa: PLW0603
     _ACTIVE_SPEC = spec
 

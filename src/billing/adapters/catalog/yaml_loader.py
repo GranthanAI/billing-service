@@ -14,7 +14,8 @@ from billing.app.catalog_spec import CatalogSpec, ModelEntry, PaygSpec, PlanSpec
 from billing.domain.catalog import UNLIMITED, Limits, ModelGroup, OrgVariant
 
 LIMIT_FIELDS = tuple(f.name for f in fields(Limits))
-# Limits added after catalogs were published: a catalog stored without them (active_catalog, drafts) still loads, as 0.
+# Limits added after catalogs were published: a catalog stored without them (active_catalog, drafts)
+# still loads, as 0.
 OPTIONAL_LIMITS = frozenset({"think_longer_per_day"})
 PAYG_PRICE_KEYS = ("fast", "smart", "best", "ultra", "youtube_video", "manim_video")
 
@@ -217,12 +218,18 @@ def parse_catalog(raw: object) -> CatalogSpec:
         _models_known(p.models.extra, seen, where)
         default = _default_group(p.default_group, groups, where)
         spec_plan = (
-            _org_plan(p, groups, default, where) if p.variants is not None else _individual_plan(p, groups, default, where)
+            _org_plan(p, groups, default, where)
+            if p.variants is not None
+            else _individual_plan(p, groups, default, where)
         )
         if p.default_model is not None:
-            included = p.default_model in p.models.extra or seen.get(p.default_model) in {g.value for g in groups}
+            included = p.default_model in p.models.extra or seen.get(p.default_model) in {
+                g.value for g in groups
+            }
             if not included:
-                raise CatalogError(f"{where}: default_model '{p.default_model}' is not a model the plan includes")
+                raise CatalogError(
+                    f"{where}: default_model '{p.default_model}' is not a model the plan includes"
+                )
             spec_plan = dc_replace(spec_plan, default_model=p.default_model)
         plans.append(spec_plan)
 
@@ -251,7 +258,9 @@ def _packs(raw: list[dict[str, Any]], where: str) -> tuple[tuple[str, int], ...]
         if code in codes:
             raise CatalogError(f"{where}: topup pack '{code}' is listed twice")
         if isinstance(price, bool) or not isinstance(price, int) or price <= 0:
-            raise CatalogError(f"{where}: topup pack '{code}': price must be a whole number of paise > 0")
+            raise CatalogError(
+                f"{where}: topup pack '{code}': price must be a whole number of paise > 0"
+            )
         codes.add(code)
         out.append((code, price))
     return tuple(out)

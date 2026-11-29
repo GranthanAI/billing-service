@@ -58,7 +58,8 @@ def upgrade_refund(
     period_end: datetime | None,
     now: datetime,
 ) -> Paise:
-    """What goes back to the original payment method when an upgrade is charged: the unused share of the period paid.
+    """What goes back to the original payment method when an upgrade is charged: the unused share of
+    the period paid.
     The subscription state machine and the preview both call this, so they cannot disagree."""
     if last_period_paid is None or period_start is None or period_end is None:
         return Paise(0)
@@ -67,7 +68,8 @@ def upgrade_refund(
 
 @dataclass(frozen=True, slots=True)
 class ChangeQuote:
-    """What a plan change or resume costs and when it takes effect. Amounts are paise, GST included."""
+    """What a plan change or resume costs and when it takes effect. Amounts are paise, GST
+    included."""
 
     kind: str  # upgrade | downgrade | interval_change | resume
     amount_due_now_paise: int
@@ -102,7 +104,8 @@ def quote_change(
     new_price: Paise,
     new_interval: Interval,
 ) -> ChangeQuote:
-    """An upgrade is charged now (a new period starts now) and the unused days of the old period go back. A downgrade
+    """An upgrade is charged now (a new period starts now) and the unused days of the old period go
+    back. A downgrade
     starts when the paid period ends and costs nothing now."""
     label = "interval_change" if same_plan else direction.value
     if direction is ChangeKind.UPGRADE:

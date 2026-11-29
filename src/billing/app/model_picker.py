@@ -128,7 +128,8 @@ class ModelPicker:
         for group in ModelGroup:
             plan_allows = group in ent.allowed_groups
             by_credits = not plan_allows and has_credits and group in snap.payg_groups
-            # a group the plan lacks can still hold extra models the plan includes (Free: three Smart models)
+            # a group the plan lacks can still hold extra models the plan includes (Free: three
+            # Smart models)
             has_extra = not plan_allows and any(
                 m.id in ent.extra_models for m in snap.models if m.group is group
             )
@@ -170,7 +171,9 @@ class ModelPicker:
             if m["allowed"] and m.get("available", True)
         }
         wanted = getattr(ent.grant.plan_version, "default_model", None)
-        default_model = wanted if wanted in usable else None  # not included or not answering right now: no preference
+        default_model = (
+            wanted if wanted in usable else None
+        )  # not included or not answering right now: no preference
 
         return {
             "plan": {

@@ -17,7 +17,8 @@ class ValidationFailed(BillingError):
 
 
 class CatalogInvalid(ValidationFailed):
-    """A catalog draft broke a rule; `errors` lists every problem (each names the plan and the field)."""
+    """A catalog draft broke a rule; `errors` lists every problem (each names the plan and the
+    field)."""
 
     def __init__(self, errors: list[str]) -> None:
         super().__init__("; ".join(errors))

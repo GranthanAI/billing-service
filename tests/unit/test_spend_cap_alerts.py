@@ -1,4 +1,5 @@
-"""B4c: the monthly spend cap raises usage.threshold_reached at 80% and 100%, once each per month, plus an email."""
+"""B4c: the monthly spend cap raises usage.threshold_reached at 80% and 100%, once each per month,
+plus an email."""
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -105,7 +106,10 @@ async def test_80_and_100_percent_fire_once_each_with_paise_and_the_first_of_nex
         "spend_cap_alert",
     ]
     assert uow.jobs_enqueued[0][1]["data"] == {
-        "percent": 80, "used_paise": 8_000, "cap_paise": 10_000, "resets_at": "2026-12-01T00:00:00+05:30",
+        "percent": 80,
+        "used_paise": 8_000,
+        "cap_paise": 10_000,
+        "resets_at": "2026-12-01T00:00:00+05:30",
     }  # fmt: skip
     assert len({d for _, _, d in uow.jobs_enqueued}) == 2  # each alert has its own dedupe key
 

@@ -1,19 +1,27 @@
-"""G2: tidy_env moves trailing comments and keeps each key once (the last assignment wins), never changing a value."""
+"""G2: tidy_env moves trailing comments and keeps each key once (the last assignment wins), never
+changing a value."""
 
 import importlib.util
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("tidy_env", Path(__file__).resolve().parents[2] / "scripts" / "tidy_env.py")
+spec = importlib.util.spec_from_file_location(
+    "tidy_env", Path(__file__).resolve().parents[2] / "scripts" / "tidy_env.py"
+)
 tidy_env = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tidy_env)
 
 
 def test_duplicates_keep_the_last_value_and_trailing_comments_move():
-    text = "A=1\nGATEWAY_SHARED_SECRET=dev-gateway-secret\n# note\nB=2   # two\nGATEWAY_SHARED_SECRET=dev-gateway-abc\nA=3\n"
+    text = (
+        "A=1\nGATEWAY_SHARED_SECRET=dev-gateway-secret\n# note\nB=2   # two\n"
+        "GATEWAY_SHARED_SECRET=dev-gateway-abc\nA=3\n"
+    )
     out = tidy_env.tidy(text)
     lines = out.split("\n")
-    assert [l for l in lines if l.startswith("GATEWAY_SHARED_SECRET=")] == ["GATEWAY_SHARED_SECRET=dev-gateway-abc"]
-    assert [l for l in lines if l.startswith("A=")] == ["A=3"]
+    assert [ln for ln in lines if ln.startswith("GATEWAY_SHARED_SECRET=")] == [
+        "GATEWAY_SHARED_SECRET=dev-gateway-abc"
+    ]
+    assert [ln for ln in lines if ln.startswith("A=")] == ["A=3"]
     assert "# two" in lines and lines.index("# two") + 1 == lines.index("B=2")
     assert "# note" in lines
 

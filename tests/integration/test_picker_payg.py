@@ -28,7 +28,10 @@ async def test_free_user_flag_on_sees_payg_for_ultra_and_max_for_best(env: Env) 
     assert all(m["allowed"] is False for m in ultra["models"]) and len(ultra["models"]) == 1
     fast, smart = group(body, "fast"), group(body, "smart")
     assert fast["allowed"] is True and "upgrade_to" not in fast
-    assert (smart["allowed"], smart["upgrade_to"]) == (True, "pro")  # Free: Fast, plus three Smart models
+    assert (smart["allowed"], smart["upgrade_to"]) == (
+        True,
+        "pro",
+    )  # Free: Fast, plus three Smart models
 
 
 async def test_free_user_flag_off_is_unchanged(env: Env) -> None:

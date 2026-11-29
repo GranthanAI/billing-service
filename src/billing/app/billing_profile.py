@@ -1,7 +1,9 @@
 """The customer's own billing details (email, GST state, GSTIN, legal name).
 
-A change applies to FUTURE invoices only: every invoice stores the customer's state and GSTIN as they were when it was
-issued, so a change (even a GSTIN change in the same month) never rewrites an invoice that exists. Each change is audited.
+A change applies to FUTURE invoices only: every invoice stores the customer's state and GSTIN as
+they were when it was
+issued, so a change (even a GSTIN change in the same month) never rewrites an invoice that exists.
+Each change is audited.
 """
 
 import re

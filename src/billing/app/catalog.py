@@ -85,13 +85,16 @@ class SyncReport:
 
 
 class PlanIdAction(StrEnum):
-    KEEP = "keep"  # the stored id belongs to this gateway: confirm it still exists, never overwrite a good one
+    # the stored id belongs to this gateway: confirm it still exists, never overwrite a good one
+    KEEP = "keep"
     MISSING = "missing"  # no id stored: create one
-    FOREIGN = "foreign"  # the id belongs to another gateway (fake / simulator / razorpay): create one here
+    # the id belongs to another gateway (fake / simulator / razorpay): create one here
+    FOREIGN = "foreign"
 
 
 def kind_of_plan_id(plan_id: str | None) -> str | None:
-    """Best guess of the gateway an id came from, by its prefix (used to backfill and as a fallback)."""
+    """Best guess of the gateway an id came from, by its prefix (used to backfill and as a
+    fallback)."""
     if not plan_id:
         return None
     if plan_id.startswith("plan_fake_"):
@@ -251,33 +254,37 @@ async def sync_catalog(
         if not specs:
             continue
         outcome = next(o for o in report.outcomes if (o.plan_code, o.variant) == gblock.key)
-        ids: dict[str, str | None] = {
+        plan_ids: dict[str, str | None] = {
             "month": rec.razorpay_plan_month,
             "year": rec.razorpay_plan_year,
         }
         changed = False
-        for interval, (gspec, action, stored) in specs.items():
+        for interval, (gspec, pid_action, stored) in specs.items():
             label = f"{rec.plan.plan_code} v{rec.plan.version} {interval}"
             if dry_run:
-                if action is not PlanIdAction.KEEP:
+                if pid_action is not PlanIdAction.KEEP:
                     outcome.gateway_plans_created += 1
                     outcome.gateway_notes.append(
-                        f"{label}: {action.value} id {stored} -> would create on {gateway.kind}"
+                        f"{label}: {pid_action.value} id {stored} -> would create on {gateway.kind}"
                     )
                 continue
-            # KEEP still asks the gateway: ensure_plan returns the existing plan with this checksum + interval
-            # (an id that exists is returned unchanged and never rewritten), or creates one if it is gone.
-            new_id = await gateway.ensure_plan(gspec)
-            if action is PlanIdAction.KEEP and new_id == stored:
+            # KEEP still asks the gateway: ensure_plan returns the existing plan with this checksum
+            # + interval
+            # (an id that exists is returned unchanged and never rewritten), or creates one if it is
+            # gone.
+            gw_plan_id = await gateway.ensure_plan(gspec)
+            if pid_action is PlanIdAction.KEEP and gw_plan_id == stored:
                 continue
-            why = action.value if action is not PlanIdAction.KEEP else "gone"
+            why = pid_action.value if pid_action is not PlanIdAction.KEEP else "gone"
             outcome.gateway_plans_created += 1
-            outcome.gateway_notes.append(f"{label}: {why} id {stored} -> {new_id} ({gateway.kind})")
-            ids[interval], changed = new_id, True
+            outcome.gateway_notes.append(
+                f"{label}: {why} id {stored} -> {gw_plan_id} ({gateway.kind})"
+            )
+            plan_ids[interval], changed = gw_plan_id, True
         if changed:
             async with uow_factory() as uow:
                 await uow.plans.set_gateway_plan_ids(
-                    rec.plan.id, ids["month"], ids["year"], gateway.kind
+                    rec.plan.id, plan_ids["month"], plan_ids["year"], gateway.kind
                 )
     return report
 

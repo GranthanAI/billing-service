@@ -1,5 +1,7 @@
-"""The admin catalog API's logic: the active catalog, drafts (validated by the plans.yaml loader), their diff and impact,
-and publishing (catalog sync, audit, entitlements.changed). A published catalog is stored in the database and wins over
+"""The admin catalog API's logic: the active catalog, drafts (validated by the plans.yaml loader),
+their diff and impact,
+and publishing (catalog sync, audit, entitlements.changed). A published catalog is stored in the
+database and wins over
 config/plans.yaml, which stays the seed."""
 
 from collections.abc import Awaitable, Callable
@@ -182,14 +184,17 @@ class CatalogAdminService:
             active = await self._active(uow)
             if draft["based_on_version"] != active.spec.catalog_version:
                 raise CatalogConflict(
-                    f"the catalog changed to '{active.spec.catalog_version}' since this draft was made "
-                    f"(it was based on '{draft['based_on_version']}'): reload and re-apply your changes"
+                    f"the catalog changed to '{active.spec.catalog_version}' since this draft was "
+                    f"made "
+                    f"(it was based on '{draft['based_on_version']}'): reload and re-apply your "
+                    f"changes"
                 )
             priced = frozenset((await uow.pricing.price_book_at(started)).models())
             new = self._validate(draft["catalog"], active.spec, priced)
             audit_mark = await uow.catalog.last_audit_id()
 
-        try:  # the same sync as `catalog sync`, in its own transactions (gateway plans are created here)
+        # the same sync as `catalog sync`, in its own transactions (gateway plans are created here)
+        try:
             report = await sync_catalog(new, self._uow, self._gateway, self._clock, self._ids)
         except CatalogSyncError as exc:
             raise CatalogInvalid([str(exc)]) from None

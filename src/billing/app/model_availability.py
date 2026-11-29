@@ -1,8 +1,11 @@
 """Which catalog models llm-service can answer right now (M2).
 
-llm-service lists every registry model as available or not (no key, disabled, no adapter, breaker open). The
-`models.availability` job copies the unavailable ones into Valkey (TTL 15 minutes). Everything here FAILS OPEN: with no data
-(job never ran, llm-service down for 15 minutes) every model counts as available, so a monitoring gap never takes
+llm-service lists every registry model as available or not (no key, disabled, no adapter, breaker
+open). The
+`models.availability` job copies the unavailable ones into Valkey (TTL 15 minutes). Everything here
+FAILS OPEN: with no data
+(job never ran, llm-service down for 15 minutes) every model counts as available, so a monitoring
+gap never takes
 models away from users."""
 
 import json
@@ -22,7 +25,11 @@ class ModelAvailability:
 
     async def store(self, models: list[dict[str, Any]]) -> int:
         """Replace the set from llm-service's answer. Returns how many models are unavailable."""
-        down = {m["id"]: str(m.get("reason") or "unavailable") for m in models if not m.get("available", True)}
+        down = {
+            m["id"]: str(m.get("reason") or "unavailable")
+            for m in models
+            if not m.get("available", True)
+        }
         await self._c.set(KEY, json.dumps(down), ex=TTL_SECONDS)
         self._local = None
         return len(down)

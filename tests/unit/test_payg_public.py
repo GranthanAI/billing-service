@@ -19,8 +19,9 @@ def test_payg_public_has_unit_prices_packs_and_validity() -> None:
 
 
 def test_only_the_payg_plan_json_carries_it() -> None:
-    from billing.app.records import PlanVersionRecord
     from uuid import uuid4
+
+    from billing.app.records import PlanVersionRecord
 
     spec = load_catalog(ROOT / "config" / "plans.yaml")
     info = payg_public(spec)

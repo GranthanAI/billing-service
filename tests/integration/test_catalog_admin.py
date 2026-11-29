@@ -1,4 +1,5 @@
-"""B4d: the admin catalog API's logic (drafts validated by the plans.yaml loader, diff and impact, publish)."""
+"""B4d: the admin catalog API's logic (drafts validated by the plans.yaml loader, diff and impact,
+publish)."""
 
 import copy
 from datetime import UTC, datetime
@@ -37,7 +38,8 @@ def base_raw() -> dict:  # type: ignore[type-arg]
 
 
 def draft_raw(**edits: object) -> dict:  # type: ignore[type-arg]
-    """The seed catalog with a new catalog_version and Pro: 65 messages a day, 599 rupees a month."""
+    """The seed catalog with a new catalog_version and Pro: 65 messages a day, 599 rupees a
+    month."""
     raw = copy.deepcopy(base_raw())
     raw["catalog_version"] = "2026-12-01"
     pro = next(p for p in raw["plans"] if p["code"] == "pro")
@@ -171,7 +173,8 @@ async def test_publish_creates_a_new_plan_version_and_syncs_the_gateway_plan(
         rows = (
             await uow.connection.execute(
                 sa.text(
-                    "SELECT version, price_month_paise, (limits->>'messages_per_day')::int AS m, retired_at IS NULL AS live "
+                    "SELECT version, price_month_paise, (limits->>'messages_per_day')::int AS m, "
+                    "retired_at IS NULL AS live "
                     "FROM billing.plan_versions WHERE plan_code = 'pro' ORDER BY version"
                 )
             )
@@ -184,7 +187,8 @@ async def test_publish_creates_a_new_plan_version_and_syncs_the_gateway_plan(
         on_v1 = (
             await uow.connection.execute(
                 sa.text(
-                    "SELECT count(*) FROM billing.subscriptions s JOIN billing.plan_versions p ON p.id = s.plan_version_id "
+                    "SELECT count(*) FROM billing.subscriptions s JOIN billing.plan_versions p ON "
+                    "p.id = s.plan_version_id "
                     "WHERE p.plan_code = 'pro' AND p.version = 1"
                 )
             )
@@ -318,7 +322,8 @@ async def test_over_http_support_reads_but_cannot_write_or_publish(fresh_db: Fre
 async def test_the_application_role_can_publish_but_cannot_rewrite_a_plan_version(
     fresh_db: FreshDb,
 ) -> None:
-    """B4g: publish runs as billing_app. It may add versions and retire old ones, never change a price or a limit."""
+    """B4g: publish runs as billing_app. It may add versions and retire old ones, never change a
+    price or a limit."""
     svc, _ = await make(fresh_db)
     d = await svc.create_draft(ADMIN, draft_raw(), "")
     await svc.publish(

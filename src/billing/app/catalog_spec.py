@@ -123,7 +123,9 @@ class PlanBlock:
             "min_seats": self.min_seats,
         }
         if self.default_model:
-            body["default_model"] = self.default_model  # only when set: plans without one keep their checksum
+            body["default_model"] = (
+                self.default_model
+            )  # only when set: plans without one keep their checksum
         if self.payg is not None:
             payg = asdict(self.payg)
             payg["groups"] = sorted(g.value for g in self.payg.groups)

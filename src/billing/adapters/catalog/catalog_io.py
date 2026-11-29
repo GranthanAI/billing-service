@@ -1,6 +1,8 @@
-"""CatalogSpec <-> plain dict (the plans.yaml schema) <-> YAML text. Used by the admin catalog API and the CLI.
+"""CatalogSpec <-> plain dict (the plans.yaml schema) <-> YAML text. Used by the admin catalog API
+and the CLI.
 
-`spec_to_raw` is the inverse of `parse_catalog`: parsing its output gives back an equal CatalogSpec, so an export
+`spec_to_raw` is the inverse of `parse_catalog`: parsing its output gives back an equal CatalogSpec,
+so an export
 round-trips and a draft stored as JSON is validated by exactly the loader that reads plans.yaml.
 """
 
@@ -75,7 +77,8 @@ def spec_to_raw(spec: CatalogSpec) -> dict[str, Any]:
         "gst_inclusive": spec.gst_inclusive,
         "model_groups": {
             g.value: [
-                {"id": e.id, "label": e.label, "provider": e.provider, "think": e.think} for e in entries
+                {"id": e.id, "label": e.label, "provider": e.provider, "think": e.think}
+                for e in entries
             ]
             for g, entries in spec.model_groups.items()
         },
@@ -85,7 +88,8 @@ def spec_to_raw(spec: CatalogSpec) -> dict[str, Any]:
 
 
 def payg_public(spec: CatalogSpec) -> dict[str, object]:
-    """What the pricing page shows for Pay as you Go (paise): unit prices, top-up packs, validity, storage price."""
+    """What the pricing page shows for Pay as you Go (paise): unit prices, top-up packs, validity,
+    storage price."""
     p = spec.payg
     return {
         "unit_prices": dict(p.unit_prices),
@@ -99,5 +103,8 @@ def payg_public(spec: CatalogSpec) -> dict[str, object]:
 
 
 def raw_to_yaml(raw: dict[str, Any]) -> str:
-    header = "# Exported from the active billing catalog. Commit it as config/plans.yaml to make it the seed.\n"
+    header = (
+        "# Exported from the active billing catalog. Commit it as config/plans.yaml "
+        "to make it the seed.\n"
+    )
     return header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True, width=120)

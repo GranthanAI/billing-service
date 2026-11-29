@@ -64,7 +64,8 @@ class Urls:
 
 
 def superuser_password() -> str:
-    """The superuser password of the shared Postgres (TEST_PG_URL), else the Testcontainers default."""
+    """The superuser password of the shared Postgres (TEST_PG_URL), else the Testcontainers
+    default."""
     shared = os.environ.get("TEST_PG_URL")
     return (urlparse(shared).password if shared else None) or "postgres"
 
@@ -142,12 +143,18 @@ async def drop_stale_databases(url: str, max_age_seconds: int = 3600) -> int:
     return dropped
 
 
-async def drop_database(urls: "Urls", name: str) -> None:
-    """DROP the per-test / per-session database (WITH (FORCE): open connections are terminated). Never raises: a failed
-    cleanup must not fail a test (drop_stale_databases sweeps leftovers at the next session start)."""
+async def drop_database(urls: Urls, name: str) -> None:
+    """DROP the per-test / per-session database (WITH (FORCE): open connections are terminated).
+    Never raises: a failed
+    cleanup must not fail a test (drop_stale_databases sweeps leftovers at the next session
+    start)."""
     try:
         conn = await asyncpg.connect(
-            host=urls.host, port=urls.port, user="postgres", password=superuser_password(), database="postgres"
+            host=urls.host,
+            port=urls.port,
+            user="postgres",
+            password=superuser_password(),
+            database="postgres",
         )
         try:
             await conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
@@ -282,7 +289,11 @@ _IDS = Uuid7Generator()
 async def fresh_db(urls: Urls) -> AsyncIterator[FreshDb]:
     name = new_db_name("cat")
     conn = await asyncpg.connect(
-        host=urls.host, port=urls.port, user="postgres", password=superuser_password(), database="postgres"
+        host=urls.host,
+        port=urls.port,
+        user="postgres",
+        password=superuser_password(),
+        database="postgres",
     )
     try:
         await conn.execute(f'CREATE DATABASE "{name}" OWNER billing_migrator')
@@ -428,12 +439,12 @@ async def vk(valkey_url: str) -> AsyncIterator[valkey_asyncio.Valkey]:
 
 @pytest.fixture(scope="session")
 def hot_db_name(urls: Urls) -> Iterator[str]:
-    from billing.adapters.catalog.seed_loader import load_fx_rates, load_model_prices
-    from tests.integration.price_seed import seed_prices
+    from billing.adapters.catalog.seed_loader import load_fx_rates
     from billing.adapters.catalog.yaml_loader import load_catalog
     from billing.adapters.clock import SystemClock
     from billing.adapters.gateway_fake import InMemoryGateway
     from billing.app.catalog import sync_catalog
+    from tests.integration.price_seed import seed_prices
 
     name = new_db_name("hot")
 
@@ -506,12 +517,12 @@ class Template:
 @pytest.fixture(scope="session")
 def phase6_template(urls: Urls) -> Iterator[Template]:
     """A migrated database with prices and the real catalog synced, cloned for each test."""
-    from billing.adapters.catalog.seed_loader import load_fx_rates, load_model_prices
-    from tests.integration.price_seed import seed_prices
+    from billing.adapters.catalog.seed_loader import load_fx_rates
     from billing.adapters.catalog.yaml_loader import load_catalog
     from billing.adapters.clock import SystemClock
     from billing.adapters.gateway_fake import InMemoryGateway
     from billing.app.catalog import sync_catalog
+    from tests.integration.price_seed import seed_prices
 
     name = new_db_name("tpl")
     gateway = InMemoryGateway()
@@ -561,7 +572,9 @@ def phase6_template(urls: Urls) -> Iterator[Template]:
 
     asyncio.run(seed())
     yield Template(name, dict(gateway.plans))
-    asyncio.run(drop_database(urls, name))     # the clones are dropped by their own fixtures; the template goes last
+    asyncio.run(
+        drop_database(urls, name)
+    )  # the clones are dropped by their own fixtures; the template goes last
 
 
 @pytest_asyncio.fixture
@@ -573,7 +586,11 @@ async def env(
     await vk.flushdb()  # counters from earlier tests would show up in reconciliation
     name = new_db_name("p6")
     conn = await asyncpg.connect(
-        host=urls.host, port=urls.port, user="postgres", password=superuser_password(), database="postgres"
+        host=urls.host,
+        port=urls.port,
+        user="postgres",
+        password=superuser_password(),
+        database="postgres",
     )
     try:
         await conn.execute(
@@ -602,7 +619,11 @@ async def sim_env(
     await vk.flushdb()
     name = new_db_name("sim")
     conn = await asyncpg.connect(
-        host=urls.host, port=urls.port, user="postgres", password=superuser_password(), database="postgres"
+        host=urls.host,
+        port=urls.port,
+        user="postgres",
+        password=superuser_password(),
+        database="postgres",
     )
     try:
         await conn.execute(
@@ -650,7 +671,11 @@ async def sim_lifecycle_env(
     await vk.flushdb()
     name = new_db_name("siml")
     conn = await asyncpg.connect(
-        host=urls.host, port=urls.port, user="postgres", password=superuser_password(), database="postgres"
+        host=urls.host,
+        port=urls.port,
+        user="postgres",
+        password=superuser_password(),
+        database="postgres",
     )
     try:
         await conn.execute(

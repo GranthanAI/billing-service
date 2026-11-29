@@ -1,4 +1,5 @@
-"""What a draft changes compared with the active catalog: the diff, the warnings and the refusals (pure functions)."""
+"""What a draft changes compared with the active catalog: the diff, the warnings and the refusals
+(pure functions)."""
 
 from typing import Any
 
@@ -6,8 +7,14 @@ from billing.app.catalog_spec import CatalogSpec, PlanBlock, blocks
 from billing.domain.catalog import UNLIMITED
 
 UPI_LIMIT_PAISE = 1_500_000  # UPI does not take single payments of Rs 15,000 or more
-PRICE_WARNING = "A price change creates a new plan version; existing subscribers keep the old price until they change plan."
-LIMIT_WARNING = "Lowering a limit needs 'Apply limits' for existing subscribers: they keep the old limits until you apply it."
+PRICE_WARNING = (
+    "A price change creates a new plan version; "
+    "existing subscribers keep the old price until they change plan."
+)
+LIMIT_WARNING = (
+    "Lowering a limit needs 'Apply limits' for existing subscribers: "
+    "they keep the old limits until you apply it."
+)
 
 
 def _rank(v: int) -> float:
@@ -24,8 +31,13 @@ def _block_diff(old: PlanBlock | None, new: PlanBlock) -> dict[str, Any]:
         "variant": new.variant.value if new.variant else None,
     }
     if old is None:
-        entry.update(change="added", prices=[], limits=[], groups={"added": sorted(g.value for g in new.groups), "removed": []},
-                     extra_models={"added": sorted(new.extra_models), "removed": []})  # fmt: skip
+        entry.update(
+            change="added",
+            prices=[],
+            limits=[],
+            groups={"added": sorted(g.value for g in new.groups), "removed": []},
+            extra_models={"added": sorted(new.extra_models), "removed": []},
+        )
         return entry
     prices = [
         {"interval": name, "from": a, "to": b}
@@ -75,8 +87,14 @@ def _block_diff(old: PlanBlock | None, new: PlanBlock) -> dict[str, Any]:
         or extra["removed"]
         or other
     )
-    entry.update(change="changed" if changed else "unchanged", prices=prices, limits=limits, groups=groups,
-                 extra_models=extra, other=other)  # fmt: skip
+    entry.update(
+        change="changed" if changed else "unchanged",
+        prices=prices,
+        limits=limits,
+        groups=groups,
+        extra_models=extra,
+        other=other,
+    )
     return entry
 
 
@@ -109,9 +127,13 @@ def _models_diff(old: CatalogSpec, new: CatalogSpec) -> dict[str, Any]:
     return {
         "added": sorted(set(ng) - set(og)),
         "removed": sorted(set(og) - set(ng)),
-        "moved": [{"id": m, "from": og[m].value, "to": ng[m].value} for m in sorted(og) if m in ng and og[m] != ng[m]],
+        "moved": [
+            {"id": m, "from": og[m].value, "to": ng[m].value}
+            for m in sorted(og)
+            if m in ng and og[m] != ng[m]
+        ],
         "relabelled": sorted(e.id for e in new.model_entries() if e.id in og and next(
-            (x for x in old.model_entries() if x.id == e.id)).label != e.label),
+            x for x in old.model_entries() if x.id == e.id).label != e.label),
     }  # fmt: skip
 
 
@@ -125,7 +147,11 @@ def diff_specs(old: CatalogSpec, new: CatalogSpec) -> dict[str, Any]:
         "plans": [p for p in plans if p["change"] != "unchanged"],
         "payg": payg,
         "models": _models_diff(old, new),
-        "changed": bool(any(p["change"] != "unchanged" for p in plans) or payg_changed or any(_models_diff(old, new)[k] for k in ("added", "removed", "moved", "relabelled"))),
+        "changed": bool(
+            any(p["change"] != "unchanged" for p in plans)
+            or payg_changed
+            or any(_models_diff(old, new)[k] for k in ("added", "removed", "moved", "relabelled"))
+        ),
     }  # fmt: skip
 
 
@@ -138,7 +164,8 @@ def warnings_for(diff: dict[str, Any], new: CatalogSpec) -> list[str]:
     for b in blocks(new):
         if b.price_year is not None and b.price_year >= UPI_LIMIT_PAISE:
             out.append(
-                f"{_label(b)}: the yearly price is {b.price_year / 100:,.0f} rupees; UPI is unavailable for single "
+                f"{_label(b)}: the yearly price is {b.price_year / 100:,.0f} rupees; UPI is "
+                f"unavailable for single "
                 "payments of Rs 15,000 or more, so buyers must use a card or e-mandate."
             )
     return out

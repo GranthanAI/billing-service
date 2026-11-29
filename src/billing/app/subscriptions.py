@@ -5,9 +5,9 @@ needs the gateway reads in one transaction, calls out, then writes in a second o
 """
 
 import re
-from typing import Any
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import structlog
@@ -96,7 +96,8 @@ def _plan_id(plan: PlanVersionRecord, interval: Interval, gateway_kind: str | No
     if gateway_kind is not None:
         stored = plan.gateway_kind or kind_of_plan_id(plan_id)
         if stored != gateway_kind:
-            # Never call a gateway with an id that belongs to another one: it answers "id does not exist" (502).
+            # Never call a gateway with an id that belongs to another one: it answers "id does not
+            # exist" (502).
             log.error(
                 "plan_gateway_mismatch",
                 plan=plan.plan.plan_code,
@@ -107,8 +108,10 @@ def _plan_id(plan: PlanVersionRecord, interval: Interval, gateway_kind: str | No
                 fix="python -m billing.cli catalog sync",
             )
             raise PlanGatewayMismatch(
-                f"{plan.plan.plan_code} is set up on the {stored} payment gateway but billing is running with "
-                f"{gateway_kind}; run `python -m billing.cli catalog sync` to create its plans here."
+                f"{plan.plan.plan_code} is set up on the {stored} payment gateway but billing is "
+                f"running with "
+                f"{gateway_kind}; run `python -m billing.cli catalog sync` to create its plans "
+                f"here."
             )
     return plan_id
 

@@ -1,7 +1,8 @@
 """models.think: the model has a reasoning control llm-service can turn up (think longer)
 
-Plan limits live in the plan_versions.limits JSON, so the new think_longer_per_day limit needs no column: a version stored before
-it existed reads as 0 (Limits has a default). Only the picker's models table gains a column.
+Plan limits live in the plan_versions.limits JSON, so the new think_longer_per_day limit needs no
+column: a version stored before it existed reads as 0 (Limits has a default). Only the picker's
+models table gains a column.
 """
 
 import sqlalchemy as sa

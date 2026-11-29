@@ -1,4 +1,5 @@
-"""F2: the preview and the real plan change / resume give the same amounts and dates (one source of truth)."""
+"""F2: the preview and the real plan change / resume give the same amounts and dates (one source of
+truth)."""
 
 from datetime import UTC, datetime
 

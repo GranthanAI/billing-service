@@ -92,9 +92,14 @@ async def test_max_users_16th_advanced_is_served_as_smart(
     r16 = await stack.reserve.check_and_reserve(msg(uid, group=ModelGroup.BEST))
     assert r16.allowed and r16.granted_group is ModelGroup.SMART and r16.downgraded
     assert r16.message_key == "limit.best_switched"
-    explicit = await stack.reserve.check_and_reserve(msg(uid, group=None, model="claude-sonnet-5-5"))
+    explicit = await stack.reserve.check_and_reserve(
+        msg(uid, group=None, model="claude-sonnet-5-5")
+    )
     assert explicit.allowed and explicit.downgraded and explicit.granted_group is ModelGroup.SMART
-    assert explicit.granted_model not in ("claude-sonnet-5-5", "gpt-6.1-sol")  # a Smart model, or empty
+    assert explicit.granted_model not in (
+        "claude-sonnet-5-5",
+        "gpt-6.1-sol",
+    )  # a Smart model, or empty
     assert r16.max_context_tokens == 128000 and r16.funded_by == "plan"
     counts = await stack.counters.day_counts(uid, ist_day(stack.clock.now()))
     assert (counts["best"], counts["smart"], counts["total"]) == (15, 2, 17)
@@ -112,8 +117,12 @@ async def test_free_plan_models(hot: FreshDb, vk: valkey_asyncio.Valkey) -> None
     assert best.message_key == "plan.model_not_included"
     unknown = await stack.reserve.check_and_reserve(msg(uid, group=None, model="no-such-model"))
     assert unknown.deny_reason is DenyReason.MODEL_NOT_IN_PLAN
-    smart_model = await stack.reserve.check_and_reserve(msg(uid, group=None, model="gemini-3.8-flash"))
-    assert smart_model.deny_reason is DenyReason.MODEL_NOT_IN_PLAN  # a Smart model Free does not include
+    smart_model = await stack.reserve.check_and_reserve(
+        msg(uid, group=None, model="gemini-3.8-flash")
+    )
+    assert (
+        smart_model.deny_reason is DenyReason.MODEL_NOT_IN_PLAN
+    )  # a Smart model Free does not include
     assert await total(stack, uid) == 1  # denies never touch the counters
     auto = await stack.reserve.check_and_reserve(msg(uid, group=None))  # no group, no model: Auto
     assert auto.allowed and auto.granted_group is ModelGroup.FAST  # Free's default group
@@ -135,7 +144,9 @@ async def test_youtube_limit_is_monthly_in_ist(hot: FreshDb, vk: valkey_asyncio.
         msg(uid, kind=ReserveKind.MANIM_VIDEO, group=None)
     )
     assert manim.allowed and manim.remaining_today == -1 and manim.granted_group is None
-    assert (await stack.counters.day_counts(uid, ist_day(clock.now()))).get("total", 0) == 0   # it used no chat message
+    assert (await stack.counters.day_counts(uid, ist_day(clock.now()))).get(
+        "total", 0
+    ) == 0  # it used no chat message
 
 
 async def test_ist_midnight_resets_the_daily_limit(hot: FreshDb, vk: valkey_asyncio.Valkey) -> None:
@@ -279,7 +290,12 @@ async def test_rebuild_reproduces_the_counters(
     before_day = await stack.counters.day_counts(uid, day)
     month_key = keys.month_counters(uid, stack.clock.now())
     before_month = await vk.hgetall(month_key)
-    assert before_day == {"fast": 3, "smart": 2, "manim": 1, "total": 5}  # a Manim render is not a chat message
+    assert before_day == {
+        "fast": 3,
+        "smart": 2,
+        "manim": 1,
+        "total": 5,
+    }  # a Manim render is not a chat message
     assert before_month == {"youtube": "2", "total": "2"}
 
     await vk.flushdb()

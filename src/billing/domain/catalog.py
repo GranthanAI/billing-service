@@ -67,7 +67,8 @@ class Limits:
     storage_mb: int
     custom_modes: int
     mode_instruction_chars: int
-    # Enforced by conversation-service, not billing. Defaulted so plan versions stored before it existed read as 0.
+    # Enforced by conversation-service, not billing. Defaulted so plan versions stored before it
+    # existed read as 0.
     think_longer_per_day: int = 0
 
     def __post_init__(self) -> None:
@@ -105,7 +106,10 @@ class PlanVersion:
     extra_models: frozenset[str] = frozenset()
     default_group: ModelGroup = ModelGroup.FAST  # what an Auto request reserves
     min_seats: int | None = None  # organisation plans only
-    default_model: str | None = None  # the model the picker starts on (a catalog id the plan includes); None = no preference
+    default_model: str | None = (
+        # the model the picker starts on (a catalog id the plan includes); None = no preference
+        None
+    )
 
     def price_for(self, interval: Interval) -> Paise:
         price = self.price_month if interval is Interval.MONTH else self.price_year

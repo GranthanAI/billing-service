@@ -1,4 +1,5 @@
-"""L1: /me/models per plan: allowed models exactly as the plan lineup, and the Advanced allowance."""
+"""L1: /me/models per plan: allowed models exactly as the plan lineup, and the Advanced
+allowance."""
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -20,13 +21,21 @@ CATALOG = [
     ("claude-opus-5-5", G.ULTRA),
 ]  # fmt: skip
 FAST = {"openai/gpt-oss-20b", "gemini-3.1-flash-lite"}
-SMART = {"openai/gpt-oss-120b", "claude-haiku-5-5", "gpt-6-luna", "gemini-3.5-flash-lite", "gemini-3.8-flash"}
+SMART = {
+    "openai/gpt-oss-120b",
+    "claude-haiku-5-5",
+    "gpt-6-luna",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+}
 BEST = {"claude-sonnet-5-5", "gpt-6.1-sol"}
 
 
 class Uow:
     def __init__(self) -> None:
-        self.plans = SimpleNamespace(list_models=self._models, all_current=self._none, current=self._cur)
+        self.plans = SimpleNamespace(
+            list_models=self._models, all_current=self._none, current=self._cur
+        )
 
     async def _models(self):  # type: ignore[no-untyped-def]
         return [ModelEntry(m, m, "x", g, i) for i, (m, g) in enumerate(CATALOG)]
@@ -47,7 +56,8 @@ class Uow:
 def picker(groups, extra, msgs, best, used_best=0):  # type: ignore[no-untyped-def]
     ent = SimpleNamespace(
         grant=SimpleNamespace(
-            plan_version=SimpleNamespace(plan_code="x", default_group=G.SMART), source=GrantSource.FREE
+            plan_version=SimpleNamespace(plan_code="x", default_group=G.SMART),
+            source=GrantSource.FREE,
         ),
         limits=SimpleNamespace(messages_per_day=msgs, best_per_day=best),
         allowed_groups=frozenset(groups),
@@ -71,7 +81,9 @@ def allowed(out):  # type: ignore[no-untyped-def]
 
 
 async def test_free_includes_fast_plus_three_smart_models_and_no_advanced() -> None:
-    out = await picker({G.FAST}, {"openai/gpt-oss-120b", "claude-haiku-5-5", "gpt-6-luna"}, 25, 0).for_user(None)  # type: ignore[arg-type]
+    out = await picker(
+        {G.FAST}, {"openai/gpt-oss-120b", "claude-haiku-5-5", "gpt-6-luna"}, 25, 0
+    ).for_user(None)  # type: ignore[arg-type]
     assert allowed(out) == FAST | {"openai/gpt-oss-120b", "claude-haiku-5-5", "gpt-6-luna"}
     best = next(g for g in out["groups"] if g["group"] == "best")
     assert best["allowed"] is False and best["daily_limit"] == 0
@@ -94,7 +106,7 @@ async def test_me_models_returns_the_plans_default_model_only_when_it_is_usable(
     ent.grant.plan_version.default_model = "openai/gpt-oss-120b"
     out = await p.for_user(None)  # type: ignore[arg-type]
     assert out["default_model"] == "openai/gpt-oss-120b"
-    ent.grant.plan_version.default_model = "claude-sonnet-5-5"          # not in the plan: no preference
+    ent.grant.plan_version.default_model = "claude-sonnet-5-5"  # not in the plan: no preference
     assert (await p.for_user(None))["default_model"] is None  # type: ignore[arg-type]
     ent.grant.plan_version.default_model = None
     assert (await p.for_user(None))["default_model"] is None  # type: ignore[arg-type]
@@ -103,12 +115,19 @@ async def test_me_models_returns_the_plans_default_model_only_when_it_is_usable(
 async def test_every_model_carries_the_think_flag_in_both_lists() -> None:
     class ThinkUow(Uow):
         async def _models(self):  # type: ignore[no-untyped-def]
-            return [ModelEntry(m, m, "x", g, i, think=(m != "gpt-6-luna")) for i, (m, g) in enumerate(CATALOG)]
+            return [
+                ModelEntry(m, m, "x", g, i, think=(m != "gpt-6-luna"))
+                for i, (m, g) in enumerate(CATALOG)
+            ]
 
     p = picker({G.FAST, G.SMART}, set(), 60, 0)
     p._uow = ThinkUow  # type: ignore[assignment]
     mine = await p.for_user(None)  # type: ignore[arg-type]
     flags = {m["id"]: m["think"] for g in mine["groups"] for m in g["models"]}
-    assert flags["gpt-6-luna"] is False and flags["openai/gpt-oss-120b"] is True and len(flags) == len(CATALOG)
+    assert (
+        flags["gpt-6-luna"] is False
+        and flags["openai/gpt-oss-120b"] is True
+        and len(flags) == len(CATALOG)
+    )
     everyone = await p.all_models()
     assert {m["id"]: m["think"] for m in everyone} == flags

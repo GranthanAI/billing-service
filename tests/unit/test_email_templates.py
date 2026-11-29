@@ -41,7 +41,10 @@ DATA: dict[str, dict[str, Any]] = {
     },
     "credits_expiring": {"remaining_paise": 199000, "expires_at": "2027-10-31T18:30:00+00:00"},
     "spend_cap_alert": {
-        "percent": 80, "used_paise": 39920, "cap_paise": 49900, "resets_at": "2026-11-30T18:30:00+00:00",
+        "percent": 80,
+        "used_paise": 39920,
+        "cap_paise": 49900,
+        "resets_at": "2026-11-30T18:30:00+00:00",
     },
 }  # fmt: skip
 

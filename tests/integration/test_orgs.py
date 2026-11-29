@@ -250,8 +250,11 @@ async def test_true_up_is_deferred_and_recognised_over_the_months_left(env: Env)
     assert await unbalanced(env) == 0
 
 
-async def add_usage(env: Env, account_owner: UUID, user: UUID, day: str, group: str, n: int) -> None:
-    """One usage_daily row billed to the account that belongs to `account_owner` (a user or an organisation)."""
+async def add_usage(
+    env: Env, account_owner: UUID, user: UUID, day: str, group: str, n: int
+) -> None:
+    """One usage_daily row billed to the account that belongs to `account_owner` (a user or an
+    organisation)."""
     async with env.app_engine.begin() as conn:
         await conn.execute(
             sa.text(

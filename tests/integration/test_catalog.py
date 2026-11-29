@@ -8,8 +8,7 @@ import pytest
 import sqlalchemy as sa
 import yaml
 
-from billing.adapters.catalog.seed_loader import load_fx_rates, load_model_prices
-from tests.integration.price_seed import seed_prices
+from billing.adapters.catalog.seed_loader import load_fx_rates
 from billing.adapters.catalog.yaml_loader import parse_catalog
 from billing.adapters.ids import Uuid7Generator
 from billing.app.catalog import CatalogSyncError, SyncAction, sync_catalog
@@ -19,6 +18,7 @@ from billing.domain.rating import LlmCall, NoFxRate, rate
 from billing.domain.subscription import SubscriptionState, SubStatus
 from billing.main_api import app
 from tests.integration.conftest import FreshDb
+from tests.integration.price_seed import seed_prices
 from tests.support import plans
 from tests.support.clock import TestClock
 from tests.support.fake_gateway import FakeGateway
@@ -112,6 +112,7 @@ async def test_first_sync_creates_everything_second_is_a_noop(fresh_db: FreshDb)
     assert (
         gw.created == 4 and len(gw.plans) == 4
     )  # no plan was created again (the sync only confirms the ids it stored)
+    assert gw.created == created_before  # the second sync created no gateway plan
     assert not second.changed
 
 
@@ -257,7 +258,11 @@ async def test_prices_and_fx_are_effective_dated(fresh_db: FreshDb) -> None:
         assert old.for_model("claude-haiku-5-5") == new.for_model("claude-haiku-5-5")
         assert plans.SPEC.all_models() <= old.models()  # every offered model is priced
         assert old.models() - plans.SPEC.all_models() == {
-            "gemini-3.1-pro", "gpt-6-astra", "gemini-2.5-flash-lite", "gemini-2.5-flash", "qwen/qwen3.8-27b"
+            "gemini-3.1-pro",
+            "gpt-6-astra",
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "qwen/qwen3.8-27b",
         }  # priced, offered in no plan: allowed
 
         assert await uow.pricing.fx_at(NOW) == Decimal("95.0000")
@@ -319,10 +324,14 @@ async def test_get_plans_endpoint(fresh_db: FreshDb) -> None:
         pro, mx = body["plans"][1], body["plans"][2]
         assert pro["prices"] == {"month": 49900, "year": 499000}
         assert mx["prices"] == {"month": 149900, "year": 1499000}
-        assert pro["groups"] == ["best", "fast", "smart"] and pro["version"] == 1 and pro["rank"] == 1
+        assert (
+            pro["groups"] == ["best", "fast", "smart"] and pro["version"] == 1 and pro["rank"] == 1
+        )
         assert mx["limits"]["best_per_day"] == 15 and len(mx["limits"]) == 12
         assert body["plans"][0]["prices"] == {} and body["plans"][0]["extra_models"] == [
-            "claude-haiku-5-5", "gpt-6-luna", "openai/gpt-oss-120b"
+            "claude-haiku-5-5",
+            "gpt-6-luna",
+            "openai/gpt-oss-120b",
         ]
 
         etag = r.headers["etag"]
@@ -423,7 +432,7 @@ async def test_default_group_change_is_a_new_version(fresh_db: FreshDb) -> None:
     assert [r.default_group for r in await versions(fresh_db, "pro")] == ["smart", "fast"]
 
 
-async def test_a_priced_model_that_no_plan_offers_is_a_warning_and_an_unpriced_offered_model_is_an_error(
+async def test_a_priced_model_that_no_plan_offers_is_a_warning_and_an_unpriced_model_is_an_error(
     fresh_db: FreshDb,
 ) -> None:
     await seed(fresh_db)
