@@ -9,10 +9,12 @@ import asyncio
 import sys
 from datetime import date
 from pathlib import Path
+from uuid import UUID
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from billing.adapters.catalog.catalog_io import spec_to_raw
 from billing.adapters.catalog.seed_loader import load_fx_rates, load_model_prices
 from billing.adapters.catalog.yaml_loader import CatalogError, load_catalog, parse_catalog
 from billing.adapters.clock import SystemClock
@@ -22,9 +24,12 @@ from billing.adapters.gateways import make_gateway
 from billing.adapters.ids import Uuid7Generator
 from billing.adapters.valkey.client import make_valkey
 from billing.adapters.valkey.counters import ValkeyCounters
+from billing.app.admin import Staff
 from billing.app.catalog import CatalogSyncError, sync_catalog
+from billing.app.catalog_admin import CatalogAdminService
 from billing.app.catalog_diff import describe_diff, diff_specs
 from billing.app.catalog_spec import CatalogSpec
+from billing.app.errors import CatalogConflict, CatalogInvalid
 from billing.app.ports import PlanGateway
 from billing.domain.calendar import ist_day
 from billing.domain.rating import NoFxRate
@@ -100,6 +105,48 @@ async def _catalog_diff_yaml(path: Path) -> int:
     print("differences (active -> plans.yaml):")
     for line in describe_diff(diff):
         print("  " + line)
+    return 0
+
+
+CLI_STAFF_ID = UUID("00000000-0000-4000-8000-0000000c11c1")  # audit actor for operator commands
+
+
+async def _catalog_publish_yaml(path: Path, reason: str) -> int:
+    load_catalog(path)  # an invalid plans.yaml fails here, before anything touches the database
+    settings = CliSettings()  # type: ignore[call-arg]
+    engine = make_engine(settings.billing_migration_database_url, pool_size=2)
+    gateway = _gateway(settings, engine)
+    ids = Uuid7Generator()
+
+    async def no_cache(_owner: UUID) -> None:  # the API invalidates its caches on its own TTL
+        return None
+
+    admin = CatalogAdminService(
+        lambda: SqlUnitOfWork(engine, ids),
+        SystemClock(),
+        ids,
+        gateway,
+        parse=parse_catalog,
+        to_raw=spec_to_raw,
+        seed=lambda: load_catalog(path),
+        parse_error=CatalogError,
+        invalidate=no_cache,
+    )
+    try:
+        try:
+            result = await admin.publish_yaml(Staff(CLI_STAFF_ID, "billing_admin"), reason)
+        except (CatalogInvalid, CatalogConflict) as exc:
+            raise ValueError(f"publish refused: {exc}") from None
+    finally:
+        await engine.dispose()
+    if result is None:
+        print("no differences: the active catalog already equals plans.yaml")
+        return 0
+    print(f"published catalog_version {result['catalog_version']} from {path}")
+    for line in result["sync"]:
+        print("  " + line)
+    for entry in result["apply_limits"]:
+        print(f"  limits lowered, apply with the admin API: {entry}")
     return 0
 
 
@@ -254,6 +301,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     diff_cmd.add_argument("--file", default="config/plans.yaml", type=Path)
 
+    publish_cmd = catalog.add_parser(
+        "publish-yaml", help="publish plans.yaml as the active catalog (audited)"
+    )
+    publish_cmd.add_argument("--file", default="config/plans.yaml", type=Path)
+    publish_cmd.add_argument("--reason", required=True)
+
     pricing = top.add_parser("pricing").add_subparsers(dest="cmd", required=True)
     seed = pricing.add_parser("seed", help="load model prices and FX rates (idempotent)")
     seed.add_argument("--prices", default="config/seed/model_prices.yaml", type=Path)
@@ -289,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.group == "catalog":
             if args.cmd == "diff-yaml":
                 return asyncio.run(_catalog_diff_yaml(args.file))
+            if args.cmd == "publish-yaml":
+                return asyncio.run(_catalog_publish_yaml(args.file, args.reason))
             return asyncio.run(_catalog_sync(args.file, args.dry_run, args.yaml))
         return asyncio.run(_pricing_seed(args.prices, args.fx))
     except (CatalogError, CatalogSyncError, NoFxRate, ValueError, NotImplementedError) as exc:

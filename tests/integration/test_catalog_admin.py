@@ -105,7 +105,7 @@ async def test_a_draft_is_validated_by_the_plans_yaml_loader_and_the_refusals(
     assert any("'pro' cannot be removed or renamed" in x for x in await errors(r))
     assert any(
         "catalog_version must change" in x
-        for x in await errors({**draft_raw(), "catalog_version": "2026-11-15"})
+        for x in await errors({**draft_raw(), "catalog_version": base_raw()["catalog_version"]})
     )
     r = draft_raw()
     r["model_groups"]["fast"].append({"id": "mystery-model", "label": "Mystery", "provider": "x"})
@@ -152,7 +152,9 @@ async def test_the_diff_impact_and_warnings(fresh_db: FreshDb) -> None:
     joined = " | ".join(d["warnings"])
     assert "new plan version" in joined and "Apply limits" in joined and "Rs 15,000" in joined
     stored = await svc.get_draft(UUID(d["draft_id"]))
-    assert stored["status"] == "open" and stored["based_on_version"] == "2026-11-15"
+    assert (
+        stored["status"] == "open" and stored["based_on_version"] == base_raw()["catalog_version"]
+    )
     assert [x["id"] for x in await svc.list_drafts()] == [UUID(d["draft_id"])] or len(
         await svc.list_drafts()
     ) == 1
@@ -343,3 +345,52 @@ async def test_the_application_role_can_publish_but_cannot_rewrite_a_plan_versio
         await uow.connection.execute(
             sa.text("UPDATE billing.plan_versions SET retired_at = retired_at")
         )
+
+
+class _Log:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []  # type: ignore[type-arg]
+
+    def warning(self, event: str, **kw: object) -> None:
+        self.calls.append((event, kw))
+
+
+async def test_publish_yaml_makes_the_active_catalog_equal_plans_yaml(fresh_db: FreshDb) -> None:
+    from billing.app.catalog_admin import warn_if_yaml_differs
+
+    svc, _ = await make(fresh_db)
+    assert await svc.publish_yaml(ADMIN, "nothing to do") is None  # yaml == active already
+    d = await svc.create_draft(ADMIN, draft_raw(), "leftover")
+    await svc.publish(ADMIN, UUID(d["draft_id"]), "a leftover published catalog")
+    assert (await svc.active()).source == "published draft"
+
+    log = _Log()
+    assert await warn_if_yaml_differs(svc, log) is True  # ONE warning, names the changed plans
+    assert len(log.calls) == 1
+    event, kw = log.calls[0]
+    assert event == "catalog_differs_from_plans_yaml"
+    assert kw["plan_codes"] == ["pro"]
+    assert "diff-yaml" in str(kw["hint"]) and "publish-yaml" in str(kw["hint"])
+    assert (await svc.active()).spec.catalog_version == "2026-12-01"  # never changed by itself
+
+    out = await svc.publish_yaml(ADMIN, "plans.yaml is the source of truth")
+    assert out is not None
+    assert (await svc.yaml_drift())["changed"] is False
+    log2 = _Log()
+    assert await warn_if_yaml_differs(svc, log2) is False and log2.calls == []
+    async with fresh_db.migrator_uow() as uow:
+        row = (
+            await uow.connection.execute(
+                sa.text(
+                    "SELECT (limits->>'messages_per_day')::int AS m FROM billing.plan_versions "
+                    "WHERE plan_code = 'pro' AND retired_at IS NULL"
+                )
+            )
+        ).one()
+        assert row.m == 60
+        audits = (
+            await uow.connection.execute(
+                sa.text("SELECT count(*) FROM billing.admin_audit WHERE action = 'catalog.publish'")
+            )
+        ).scalar_one()
+        assert audits == 2

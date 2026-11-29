@@ -7,6 +7,15 @@ staff_token || exit 1
 admin GET /catalog
 [ "$HTTP_CODE" = 200 ] || { fail "GET /catalog -> $HTTP_CODE $HTTP_BODY"; exit 1; }
 ORIG="$HTTP_BODY"
+WAS_YAML="$(jget "$ORIG" 'd["source"]=="yaml"')"
+# Cleanup: the e2e drafts must not outlive the run. A published catalog cannot be deleted, so when
+# the run started on plans.yaml we publish plans.yaml again (it supersedes the e2e catalog).
+cleanup() {
+  if [ "$WAS_YAML" = "True" ]; then
+    ( cd "$(dirname "$0")/../.." && set -a && . ./.env.dev && set +a       && PAYMENT_GATEWAY="${PAYMENT_GATEWAY:-fake}" uv run python -m billing.cli catalog publish-yaml          --reason "e2e s26 cleanup: back to plans.yaml" ) || fail "s26 cleanup (publish-yaml) failed"
+  fi
+}
+trap cleanup EXIT
 OLD="$(jget "$ORIG" '[p for p in d["catalog"]["plans"] if p["code"]=="pro"][0]["limits"]["messages_per_day"]')"
 STAMP="$(date +%s)"
 mk() { # <version> <messages_per_day>  -> draft body (the active catalog with Pro changed)

@@ -41,3 +41,12 @@ def test_razorpay_needs_credentials(
     monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
     assert main(["catalog", "sync", "--file", str(ROOT / "config/plans.yaml")]) == 1
     assert "RAZORPAY_KEY_ID" in capsys.readouterr().err
+
+
+def test_s26_e2e_script_cleans_up_its_published_catalog() -> None:
+    """The e2e-down draft once outlived the run and overrode plans.yaml in the dev database."""
+    text = (ROOT / "scripts/e2e/s26_catalog_draft_publish_revert.sh").read_text()
+    assert "trap cleanup EXIT" in text
+    assert "catalog publish-yaml" in text
+    assert text.index("trap cleanup EXIT") < text.index("e2e-up-")  # armed before it publishes
+    assert text.index("need_stack") < text.index("admin POST /catalog/drafts")

@@ -41,7 +41,7 @@ from billing.api.rest.wallet import router as wallet_router
 from billing.api.rest.webhooks import router as webhook_router
 from billing.app.account_views import AccountViews
 from billing.app.admin import AdminService
-from billing.app.catalog_admin import CatalogAdminService
+from billing.app.catalog_admin import CatalogAdminService, warn_if_yaml_differs
 from billing.app.context import correlation_id_var
 from billing.app.entitlements import EntitlementService, ModelCatalog
 from billing.app.model_availability import ModelAvailability
@@ -192,6 +192,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         log.info(
             "catalog_source", source=active.source, catalog_version=active.spec.catalog_version
         )
+        await warn_if_yaml_differs(app.state.catalog_admin)
         install_billing(
             app,
             make_context(

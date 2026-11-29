@@ -47,6 +47,22 @@ def _invalidator(
     return run
 
 
+async def warn_if_yaml_differs(admin: "CatalogAdminService", logger: Any = None) -> bool:
+    """At startup: ONE warning when the active catalog differs from plans.yaml. Never changes it."""
+    import structlog
+
+    drift = await admin.yaml_drift()
+    if not drift["changed"]:
+        return False
+    (logger or structlog.get_logger()).warning(
+        "catalog_differs_from_plans_yaml",
+        plan_codes=drift["plan_codes"],
+        hint="run `catalog diff-yaml` to see the differences, `catalog publish-yaml --reason ...` "
+        "to make the active catalog equal plans.yaml",
+    )
+    return True
+
+
 class CatalogAdminService:
     def __init__(
         self,
@@ -91,6 +107,24 @@ class CatalogAdminService:
             "published_at": active.published_at,
             "plan_versions": history,
         }
+
+    async def yaml_drift(self) -> dict[str, Any]:
+        """How plans.yaml differs from the active catalog (`changed` False when they match)."""
+        active = await self.active()
+        diff = diff_specs(active.spec, self._seed())
+        codes = [p["plan_code"] for p in diff["plans"]]
+        if diff["changed"] and not codes:
+            codes.append("payg/models")  # only the pay-as-you-go block or the model list differ
+        return {"changed": diff["changed"], "plan_codes": sorted(set(codes)), "diff": diff}
+
+    async def publish_yaml(self, staff: Staff, reason: str) -> dict[str, Any] | None:
+        """Draft plans.yaml and publish it (same validation, impact check and audit as the editor),
+        so the active catalog equals plans.yaml. None when they already match."""
+        reason = need_reason(reason)
+        if not (await self.yaml_drift())["changed"]:
+            return None
+        draft = await self.create_draft(staff, self._to_raw(self._seed()), f"plans.yaml: {reason}")
+        return await self.publish(staff, UUID(draft["draft_id"]), reason)
 
     async def export_raw(self) -> dict[str, Any]:
         return self._to_raw((await self.active()).spec)
