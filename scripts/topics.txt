@@ -23,6 +23,7 @@ conversation.summary.generated     | conversation-service -> (summary updates)
 chat.response.chunk                | llm-service -> conversation-service (SSE streaming)
 chat.response.generated            | llm-service -> conversation-service, billing-service
 chat.response.cancelled            | llm-service -> conversation-service, billing-service
+chat.response.suggestions          | llm-service -> conversation-service (follow-up questions)
 memory.update.requested            | llm-service -> memory-service
 artifact.manim.rendered            | llm-service -> billing-service (Manim usage)
 
