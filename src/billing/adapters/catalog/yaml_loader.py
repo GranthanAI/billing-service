@@ -16,7 +16,7 @@ from billing.domain.catalog import UNLIMITED, Limits, ModelGroup, OrgVariant
 LIMIT_FIELDS = tuple(f.name for f in fields(Limits))
 # Limits added after catalogs were published: a catalog stored without them (active_catalog, drafts)
 # still loads, as 0.
-OPTIONAL_LIMITS = frozenset({"think_longer_per_day"})
+OPTIONAL_LIMITS = frozenset({"think_longer_per_day", "connectors", "connector_writes_per_day"})
 PAYG_PRICE_KEYS = ("fast", "smart", "best", "ultra", "youtube_video", "manim_video")
 
 

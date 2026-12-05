@@ -70,6 +70,10 @@ class Limits:
     # Enforced by conversation-service, not billing. Defaulted so plan versions stored before it
     # existed read as 0.
     think_longer_per_day: int = 0
+    # Enforced by connector-service, not billing: connected apps allowed, and write actions per day.
+    # Defaulted so plan versions stored before them read as 0.
+    connectors: int = 0
+    connector_writes_per_day: int = 0
 
     def __post_init__(self) -> None:
         for f in fields(self):

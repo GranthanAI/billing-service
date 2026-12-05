@@ -1,4 +1,4 @@
-catalog_version: 2026-11-29-free-gemini-fallback
+catalog_version: 2026-12-05-connector-limits
 currency: INR
 gst_inclusive: true
 # Each group lists its models in picker order: id, display label, provider.
@@ -36,6 +36,8 @@ base_limits: &free_limits
   custom_modes: 3
   mode_instruction_chars: 1000
   think_longer_per_day: 0          # enforced by conversation-service; 0 = not in the plan, -1 = unlimited
+  connectors: 1                    # enforced by connector-service: connected apps; 0 = not in the plan, -1 = unlimited
+  connector_writes_per_day: 0      # enforced by connector-service: approved write actions per IST day
 
 plans:
   - code: free
@@ -66,6 +68,8 @@ plans:
       custom_modes: 10
       mode_instruction_chars: 4000
       think_longer_per_day: 10
+      connectors: 5
+      connector_writes_per_day: 20
 
   - code: max
     rank: 2
@@ -87,6 +91,8 @@ plans:
       storage_mb: 10240
       custom_modes: 20
       think_longer_per_day: 30
+      connectors: 10
+      connector_writes_per_day: 100
 
   - code: org_pro                      # v2, yearly, priced per seat
     rank: 1
@@ -134,3 +140,5 @@ plans:
       custom_modes: -1
       mode_instruction_chars: 8000
       think_longer_per_day: 0          # a think message has no credit price yet, so it stays off for Pay as you Go
+      connectors: 5
+      connector_writes_per_day: 20

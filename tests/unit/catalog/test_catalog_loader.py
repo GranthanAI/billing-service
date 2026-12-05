@@ -33,7 +33,7 @@ def checksums(text: str) -> dict[tuple[str, OrgVariant | None], str]:
 
 def test_real_catalog_matches_the_workbook() -> None:
     spec = load_catalog(ROOT / "config" / "plans.yaml")
-    assert spec.catalog_version == "2026-11-22-think-longer"
+    assert spec.catalog_version == "2026-12-05-connector-limits"
     by = {b.key: b for b in blocks(spec)}
     free, pro, mx = by[("free", None)], by[("pro", None)], by[("max", None)]
     assert (free.price_month, pro.price_month, pro.price_year) == (None, 49900, 499000)
@@ -43,7 +43,12 @@ def test_real_catalog_matches_the_workbook() -> None:
     assert [b.limits.context_tokens for b in (free, pro, mx)] == [16000, 64000, 128000]
     assert [b.limits.youtube_per_month for b in (free, pro, mx)] == [3, 20, 60]
     assert mx.limits.branches_per_tree == -1
-    assert free.extra_models == ("openai/gpt-oss-120b", "claude-haiku-5-5", "gpt-6-luna")
+    assert free.extra_models == (
+        "openai/gpt-oss-120b",
+        "claude-haiku-5-5",
+        "gpt-6-luna",
+        "gemini-3.5-flash-lite",
+    )
     assert "gpt-6-astra" not in spec.all_models()  # priced, but not offered
     assert set(by) >= {
         ("org_pro", OrgVariant.COLLEGE),
@@ -186,7 +191,7 @@ def test_price_book_membership() -> None:
             "model 'claude-haiku-5-5' is in more than one group (fast, smart)",
         ),
         (
-            "extra: [openai/gpt-oss-120b, claude-haiku-5-5, gpt-6-luna]",
+            "extra: [openai/gpt-oss-120b, claude-haiku-5-5, gpt-6-luna, gemini-3.5-flash-lite]",
             "extra: [not-a-model]",
             "plan 'free': extra model 'not-a-model' is not in any model group",
         ),
@@ -339,6 +344,8 @@ PAYG_LIMITS = {
     "custom_modes": -1,
     "mode_instruction_chars": 8000,
     "think_longer_per_day": 0,
+    "connectors": 5,
+    "connector_writes_per_day": 20,
 }
 
 
@@ -465,6 +472,26 @@ def test_think_longer_limits_per_plan() -> None:
     assert by[("org_pro", OrgVariant.COLLEGE)] == by[("org_pro", OrgVariant.COMPANY)] == 0
     assert by[("org_max", OrgVariant.COLLEGE)] == by[("org_max", OrgVariant.COMPANY)] == 20
     assert by[("payg", None)] == 0
+
+
+def test_connector_limits_for_every_plan_and_variant() -> None:
+    spec = load_catalog(ROOT / "config" / "plans.yaml")
+    by = {b.key: (b.limits.connectors, b.limits.connector_writes_per_day) for b in blocks(spec)}
+    assert by[("free", None)] == (1, 0)
+    assert by[("pro", None)] == (5, 20)
+    assert by[("max", None)] == (10, 100)
+    assert by[("payg", None)] == (5, 20)
+    for v in (OrgVariant.COLLEGE, OrgVariant.COMPANY):
+        assert by[("org_pro", v)] == (5, 20)
+        assert by[("org_max", v)] == (10, 100)
+
+
+def test_a_catalog_without_connector_limits_still_loads_with_zero() -> None:
+    old = re.sub(r"\n +connectors: [^\n]*", "", TEXT)
+    old = re.sub(r"\n +connector_writes_per_day: [^\n]*", "", old)
+    assert "connectors:" not in old and "connector_writes_per_day:" not in old
+    got = {(b.limits.connectors, b.limits.connector_writes_per_day) for b in blocks(parse(old))}
+    assert got == {(0, 0)}
 
 
 def test_a_catalog_published_before_the_think_limit_still_loads_with_zero() -> None:

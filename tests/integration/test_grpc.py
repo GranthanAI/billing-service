@@ -81,8 +81,9 @@ async def test_response_matches_the_proto_contract(server: tuple[Stack, str], ho
         target, "GetEntitlements", billing_pb2.GetEntitlementsRequest(user_id=uid), metadata=auth()
     )
     assert (ent.plan_code, ent.plan_version, ent.source) == ("pro", 1, "override")
-    assert len(ent.limits) == 13 and ent.limits["messages_per_day"] == 60
+    assert len(ent.limits) == 15 and ent.limits["messages_per_day"] == 60
     assert ent.limits["think_longer_per_day"] == 10  # the generic limits map carries the new limit
+    assert ent.limits["connectors"] == 5 and ent.limits["connector_writes_per_day"] == 20
     assert "claude-haiku-5-5" in ent.allowed_models and ent.version_hash
 
     denied = await _call(
@@ -200,3 +201,23 @@ async def test_auto_and_granted_model_over_grpc(server: tuple[Stack, str], hot: 
     )
     assert chosen.granted_model == "claude-haiku-5-5"
     assert chosen.granted_group == billing_pb2.MODEL_GROUP_SMART
+
+
+async def test_entitlements_carry_the_connector_limits_for_free_and_pro(
+    server: tuple[Stack, str], hot: FreshDb
+) -> None:
+    _, target = server
+    free = await _call(
+        target,
+        "GetEntitlements",
+        billing_pb2.GetEntitlementsRequest(user_id=str(await make_user(hot))),
+        metadata=auth(),
+    )
+    assert free.limits["connectors"] == 1 and free.limits["connector_writes_per_day"] == 0
+    pro = await _call(
+        target,
+        "GetEntitlements",
+        billing_pb2.GetEntitlementsRequest(user_id=str(await make_user(hot, "pro"))),
+        metadata=auth(),
+    )
+    assert pro.limits["connectors"] == 5 and pro.limits["connector_writes_per_day"] == 20
