@@ -86,6 +86,7 @@ async def test_response_matches_the_proto_contract(server: tuple[Stack, str], ho
     assert ent.limits["connectors"] == 5 and ent.limits["connector_writes_per_day"] == 20
     assert "claude-haiku-5-5" in ent.allowed_models and ent.version_hash
 
+    # Pro includes fast, smart and best (config/plans.yaml); ultra is Pay as you Go only.
     denied = await _call(
         target,
         "CheckAndReserve",
@@ -93,7 +94,7 @@ async def test_response_matches_the_proto_contract(server: tuple[Stack, str], ho
             user_id=uid,
             idempotency_key="x",
             kind=billing_pb2.RESERVE_KIND_MESSAGE,
-            requested_group=billing_pb2.MODEL_GROUP_BEST,
+            requested_group=billing_pb2.MODEL_GROUP_ULTRA,
         ),
         metadata=auth(),
     )
