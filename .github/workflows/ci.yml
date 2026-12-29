@@ -28,3 +28,8 @@ jobs:
       - run: make lint
       - run: make test # integration tests need Docker (Testcontainers: Postgres 17, Kafka 3.8)
       - run: docker build -t billing-service .
+      # A build succeeds even when the image cannot start, so run it once.
+      - name: Image launcher runs
+        run: docker run --rm billing-service sh -c 'command -v uvicorn && uvicorn --version'
+      - name: Image imports the api and the worker
+        run: docker run --rm billing-service python -c "import billing.main_api, billing.main_worker"
