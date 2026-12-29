@@ -2,6 +2,32 @@
 
 Billing service for GranthanAI: plans, subscriptions, payments, invoices, credits and entitlements. FastAPI (HTTP) and gRPC, PostgreSQL 17, Valkey, and JSON events on Kafka. Start with `PHASES.md` (build plan), `docs/hld.md` and `docs/lld.md` (design), `runbooks/` (operations, including `runbooks/email.md`) and `contracts/` (API, event and proto contracts).
 
+## First-time setup in a container
+
+Needed once on a new server, with PostgreSQL, Kafka, Valkey and the object store running. Put the settings in `billing.env`
+(`KEY=value` lines; docker keeps quotes and inline comments as part of the value, so copy `.env.example` without them) and add
+`--network <name>` if the servers are only reachable on a Docker network.
+
+1. Database and roles, once, as a PostgreSQL superuser from a checkout (not part of the image):
+   `psql -h <postgres-host> -U postgres -f deploy/sql/roles.sql`. The file sets development passwords: change both right after
+   with `ALTER ROLE billing_app PASSWORD '...'` and `ALTER ROLE billing_migrator PASSWORD '...'`.
+2. Then, in the image (`BILLING_MIGRATION_DATABASE_URL` is the `billing_migrator` URL; the bucket step needs
+   `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_ACCESS_KEY` and `OBJECT_STORE_SECRET_KEY`; `catalog sync` needs the Razorpay keys
+   and `ENVIRONMENT`, and creates the plans on that Razorpay account):
+
+```bash
+docker run --rm --env-file billing.env billing-service alembic upgrade head
+docker run --rm --env-file billing.env billing-service python scripts/ensure_dev_bucket.py
+docker run --rm --env-file billing.env billing-service python -m billing.cli pricing seed
+docker run --rm --env-file billing.env billing-service python -m billing.cli catalog sync
+```
+
+3. Create the Kafka topics listed in `scripts/topics.txt` with your broker's tools.
+
+The same image runs both processes: the default command is the API (port 8080); the worker is
+`docker run ... billing-service python -m billing.main_worker`. Invoice download links are opened by browsers: set
+`OBJECT_STORE_PUBLIC_ENDPOINT` to the public URL of the object store (a reverse proxy there must pass the `Host` header through).
+
 ## Testing
 
 | Command | What it runs |
