@@ -13,6 +13,7 @@ ran it at the bottom.
 - [ ] `PAYMENT_GATEWAY=razorpay`, `RAZORPAY_KEY_ID=rzp_test_…`, `RAZORPAY_KEY_SECRET`,
       `RAZORPAY_WEBHOOK_SECRET` set (test-mode values). `ENVIRONMENT` is not `production`.
 - [ ] `SUPPLIER_STATE_CODE` is `10` (or your registered state) and `GST_REGISTERED=true`.
+      Without GST registration, follow "Seller without GST registration" below instead.
 - [ ] `billing catalog sync` has run: `plan_versions.razorpay_plan_month/year` hold real
       `plan_…` ids for Pro and Max. Check in the Razorpay dashboard (test mode > Plans).
 - [ ] Razorpay dashboard > Webhooks points at `https://<staging>/billing/v1/webhooks/razorpay`
@@ -47,6 +48,31 @@ SELECT number, kind, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_pa
 SELECT status, event_type, attempts, last_error FROM billing.webhook_inbox ORDER BY id DESC LIMIT 20;
 SELECT kind, status, attempts, last_error FROM billing.jobs ORDER BY id DESC LIMIT 20;
 ```
+
+## Seller without GST registration
+
+Set these on **both** the API and the worker, then restart them:
+
+| Setting | Value |
+| --- | --- |
+| `GST_REGISTERED` | `false` (it defaults to `true`, so it must be set) |
+| `SUPPLIER_STATE_CODE` | the state you operate from (still required) |
+| `SUPPLIER_GSTIN` | unset or empty |
+| `SUPPLIER_LEGAL_NAME` | your own name (the default is `GranthanAI`) |
+| `SUPPLIER_ADDRESS` | your address |
+
+`BILL_OF_SUPPLY_SERIES` (default `BS`) numbers the documents. What changes in the scenarios below:
+
+- `GET /billing/v1/plans` returns `"gst_registered": false` and `"gst_inclusive": false`; the site shows
+  no GST wording and no GSTIN field.
+- Where a scenario expects a `GA/<fy>/…` tax invoice, expect a `BS/<fy>/…` bill of supply: the same
+  total, `taxable_paise` equal to it, and CGST, SGST and IGST all 0 (for any customer state).
+- Scenario 7's credit note is still `CN/<fy>/…`, for 24950 with no tax split.
+- No PDF shows a tax line or a GSTIN.
+- Razorpay still charges GST on its own fee, so `payments.fee_gst_paise` is filled as before.
+
+The state is still asked for at checkout. Have your chartered accountant confirm the document wording
+(`reports/gst-unregistered.md`) before going live.
 
 ## Evidence: save every real webhook
 

@@ -69,6 +69,8 @@ def build_document(
     period = ""
     if inv.period_start and inv.period_end:
         period = f"{_date(inv.period_start)} - {_date(inv.period_end)}"
+    # a document without GST (and a credit note against one) carries no GSTIN of either party
+    untaxed = "bill_of_supply" in (inv.kind, original.kind if original else "")
     name = inv.customer_name or (account.legal_name if account else None) or "Customer"
     return InvoiceDocument(
         title=TITLES[inv.kind],
@@ -76,10 +78,10 @@ def build_document(
         issued_on=_date(inv.issued_at),
         supplier_name=config.supplier_legal_name,
         supplier_address=config.supplier_address,
-        supplier_gstin=config.supplier_gstin if inv.kind != "bill_of_supply" else "",
+        supplier_gstin="" if untaxed else config.supplier_gstin,
         supplier_state=state_label(inv.supplier_state_code),
         recipient_name=name,
-        recipient_gstin=inv.customer_gstin or "",
+        recipient_gstin="" if untaxed else inv.customer_gstin or "",
         recipient_state=state_label(inv.customer_state_code),
         place_of_supply=state_label(inv.customer_state_code),
         lines=tuple(

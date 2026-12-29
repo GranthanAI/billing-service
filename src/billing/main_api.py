@@ -130,6 +130,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.simulation = settings.payment_simulation
         app.state.frontend_origin = settings.frontend_origin
         app.state.payg_enabled = settings.payg_enabled
+        app.state.gst_registered = settings.gst_registered
         app.state.kafka_probe = KafkaProbe(settings.kafka_bootstrap_servers)
         app.state.gateway_secrets = gateway_secrets(settings)
         init_sentry(settings.sentry_dsn, settings.environment)

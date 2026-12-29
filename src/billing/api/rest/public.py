@@ -62,7 +62,10 @@ async def list_plans(request: Request) -> Response:
         key=lambda r: (r.plan.rank, r.plan.plan_code),
     )
 
-    etag = '"' + hashlib.sha256("|".join(r.checksum for r in shown).encode()).hexdigest() + '"'
+    registered = bool(getattr(request.app.state, "gst_registered", True))
+    # the GST flag is part of the tag, or browsers would keep the answer from before it changed
+    tag_source = "|".join([*(r.checksum for r in shown), f"gst={registered}"])
+    etag = '"' + hashlib.sha256(tag_source.encode()).hexdigest() + '"'
     headers = {"ETag": etag, "Cache-Control": "public, max-age=300"}
     candidates = [
         t.strip().removeprefix("W/") for t in request.headers.get("if-none-match", "").split(",")
@@ -73,7 +76,8 @@ async def list_plans(request: Request) -> Response:
     body = {
         "catalog_version": getattr(request.app.state, "catalog_version", ""),
         "currency": "INR",
-        "gst_inclusive": True,
+        "gst_registered": registered,
+        "gst_inclusive": registered,  # an unregistered seller charges no GST
         "plans": [_plan_json(r, getattr(request.app.state, "payg_public", None)) for r in shown],
     }
     return JSONResponse(body, headers=headers)
