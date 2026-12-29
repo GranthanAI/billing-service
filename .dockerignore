@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+.dev
+.env*
+.email-outbox
+tests
+reports
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.hypothesis
+.import_linter_cache
+.coverage
+htmlcov
