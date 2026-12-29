@@ -3,6 +3,7 @@
 from typing import Any
 
 import aioboto3  # type: ignore[import-untyped]
+from botocore.config import Config  # type: ignore[import-untyped]
 
 
 class S3Storage:
@@ -14,15 +15,27 @@ class S3Storage:
         access_key: str,
         secret_key: str,
         region: str = "us-east-1",
+        public_endpoint_url: str = "",
     ) -> None:
         self._session = aioboto3.Session(
             aws_access_key_id=access_key, aws_secret_access_key=secret_key, region_name=region
         )
         self._endpoint = endpoint_url
         self._bucket = bucket
+        self._public_endpoint = public_endpoint_url
 
     def _client(self) -> Any:
         return self._session.client("s3", endpoint_url=self._endpoint or None)
+
+    def _presign_client(self) -> Any:
+        """Signs links that a browser opens. The signature covers the host, so it must be the
+        public one when the internal address is not reachable from outside. Presigning makes no
+        network call (the region is set on the session); never use this client for anything else."""
+        if not self._public_endpoint:
+            return self._client()
+        return self._session.client(
+            "s3", endpoint_url=self._public_endpoint, config=Config(signature_version="s3v4")
+        )
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         async with self._client() as s3:
@@ -38,7 +51,7 @@ class S3Storage:
             return data
 
     async def presigned_get(self, key: str, expires_s: int) -> str:
-        async with self._client() as s3:
+        async with self._presign_client() as s3:
             url: str = await s3.generate_presigned_url(
                 "get_object",
                 Params={"Bucket": self._bucket, "Key": key},

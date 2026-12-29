@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     supplier_legal_name: str = "GranthanAI"
     supplier_address: str = ""
     object_store_endpoint: str = ""
+    # The URL browsers reach the store at (https://files.example.com), used only to sign invoice
+    # download links. Empty = links are signed for object_store_endpoint.
+    object_store_public_endpoint: str = ""
     object_store_bucket: str = "billing-invoices"
     object_store_access_key: str = ""
     object_store_secret_key: str = ""

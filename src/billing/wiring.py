@@ -115,6 +115,7 @@ def make_storage(s: Settings) -> ObjectStorage:
             access_key=s.object_store_access_key,
             secret_key=s.object_store_secret_key,
             region=s.object_store_region,
+            public_endpoint_url=s.object_store_public_endpoint,
         )
     return InMemoryStorage()
 
