@@ -74,6 +74,7 @@ def test_seed_prices_cover_exactly_the_catalog_models() -> None:
         "gemini-2.5-flash-lite",
         "gemini-2.5-flash",
         "qwen/qwen3.8-27b",
+        "text-embedding-3-small",  # embeddings: cost only, never a chat model
     }  # priced, not offered
     assert {p.model for p in seed} - unlisted_but_priced == spec.all_models()
     assert unlisted_but_priced <= {p.model for p in seed}

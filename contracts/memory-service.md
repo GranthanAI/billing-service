@@ -26,6 +26,10 @@ extraction), through an outbox or a producer with retries, to topic `usage.meter
 ```
 
 - `feature` is `memory.summary`, `memory.facts` or a later feature name; `purpose` repeats it.
+- Embeddings by a token-billed model (embedding-service `EMBEDDING_PROVIDER=openai`): a call
+  `{"provider": "openai", "model": "text-embedding-3-small", "input_tokens": <total_tokens>, "output_tokens": 0}`,
+  in the `memory.facts` job (fact vectors) or, one event per context request, `memory.lookup`
+  (the query vector). Local embedding models publish nothing.
 - `model` must be a catalog ID that has a price in billing. An unknown model goes to
   `billing.usage.dlq` and can be replayed once it is priced.
 - Money is integer micro-rupees; token counts are the provider's own integers (>= 0).

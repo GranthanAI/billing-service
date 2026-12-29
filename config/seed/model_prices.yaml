@@ -27,3 +27,7 @@ models:
   # openai/gpt-oss-20b and openai/gpt-oss-120b already have rows above.
   - {model: qwen/qwen3.8-27b,      provider: groq,      group: fast,  input: 0.80,  output: 4.00, effective_from: 2026-11-21T00:00:00+05:30}
   - {model: gemini-3.8-flash,      provider: google,    group: smart, input: 1.50,  cached_input: 0.15,  output: 7.50, effective_from: 2027-01-01T00:00:00+05:30}
+  # E6 (2026-12-29): OpenAI embeddings for production (embedding-service EMBEDDING_PROVIDER=openai). Cost-only, offered in no plan,
+  # so usage.metered from memory-service (and retrieval-service) does not dead-letter. No output tokens are billed.
+  # Source: https://developers.openai.com/api/docs/models/text-embedding-3-small, read 2026-12-29: US$0.02 per 1M tokens.
+  - {model: text-embedding-3-small, provider: openai,    group: fast,  input: 0.02,  output: 0}
