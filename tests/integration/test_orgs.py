@@ -178,6 +178,20 @@ async def test_renewal_invoice_once_then_unpaid_goes_past_due(env: Env) -> None:
     assert (await sub_row(env, org))[0] == "active"
 
 
+async def test_seats_cannot_change_under_an_issued_renewal_invoice(env: Env) -> None:
+    org = make_org(env)
+    await pay(env, (await subscribe(env, org, seats=8)).invoice_id)
+    env.clock.advance(days=340)
+    assert await env.org_billing.renew() == (1, 0)
+    for seats in (9, 6):
+        with pytest.raises(ChangePending):
+            await env.org_billing.change_seats(org.org_id, seats, actor=uuid4(), reason="x")
+    renewal = await env.scalar("SELECT id FROM billing.invoices WHERE status = 'issued'")
+    await pay(env, UUID(str(renewal)), "UTR9")
+    outcome, _ = await env.org_billing.change_seats(org.org_id, 9, actor=uuid4(), reason="up")
+    assert outcome == "invoiced"
+
+
 async def test_admin_api_subscribe_pay_and_usage_report(env: Env) -> None:
     org = make_org(env)
     async with env.api() as api:
@@ -263,7 +277,7 @@ async def add_usage(
                 "SELECT :d, id, :u, CAST(:g AS billing.model_group), :n, :n, 1000, 0 "
                 "FROM billing.billing_accounts WHERE owner_id = :o"
             ),
-            {"d": day, "u": user, "g": group, "n": n, "o": account_owner},
+            {"d": date.fromisoformat(day), "u": user, "g": group, "n": n, "o": account_owner},
         )
 
 

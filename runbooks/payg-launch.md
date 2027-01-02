@@ -24,6 +24,6 @@
 ## Turning it off
 - Set `PAYG_ENABLED=false` on both and restart. Spending stops; balances are **kept**.
 - Write routes are 404; users with a wallet can still read it; wallet jobs skip and log `wallet_job_skipped`.
-- A top-up paid while off is recorded but not credited (`payg_topup_while_disabled`): refund it.
+- A top-up paid while off is recorded but not credited (`payg_topup_while_disabled`): refund it in the Razorpay dashboard (the admin refund route refuses top-ups, because it does not take credits back).
 - Lots past 12 months expire only after the flag is back on.
 - **Question for the business owner:** do holders of unused credits get a refund if it stays off, and on what terms?

@@ -11,7 +11,7 @@ import structlog
 from billing.app.billing_emails import enqueue_email
 from billing.app.charges import record_charge
 from billing.app.config import BillingContext
-from billing.app.effects import REFUND_ISSUE, EffectContext
+from billing.app.effects import GATEWAY_CANCEL, REFUND_ISSUE, EffectContext
 from billing.app.org_billing import settle_invoice
 from billing.app.org_topups import apply_org_topup
 from billing.app.ports import (
@@ -21,12 +21,13 @@ from billing.app.ports import (
     GatewaySubscription,
     UnitOfWork,
 )
-from billing.app.records import ChangeKind, ChangeRecord, ChangeStatus
+from billing.app.records import ChangeKind, ChangeRecord, ChangeStatus, SubscriptionRecord
 from billing.app.revenue import release_deferred
 from billing.app.transitions import IllegalTransition, apply_transition
 from billing.app.wallet import apply_topup
 from billing.domain.catalog import Interval
 from billing.domain.subscription import (
+    AuthorisationTimedOut,
     CancelledExternally,
     ChargeCaptured,
     ChargeFailed,
@@ -293,10 +294,22 @@ class EventApplier:
             )
             if not recorded:  # applied before (verify, reconcile or a redelivery)
                 return PROCESSED
+            if sub.state.status is SubStatus.INCOMPLETE:
+                live = await uow.subscriptions.live_for_account(sub.billing_account_id)
+                if live is not None:  # a second checkout of this account was paid first
+                    await self._return_charge(uow, sub, event, d.charge_interval)
+                    await apply_transition(
+                        uow, self._b, sub, AuthorisationTimedOut(), cause_ref=event.event_id
+                    )
+                    return PROCESSED
+            if not d.triggers:  # money on a mandate we no longer track buys nothing
+                await self._return_charge(uow, sub, event, d.charge_interval)
+                return PROCESSED
 
         if not d.triggers:
             return IGNORED
         applied = False
+        was_incomplete = sub.state.status is SubStatus.INCOMPLETE
         for trigger in d.triggers:
             try:
                 sub = await apply_transition(
@@ -316,7 +329,12 @@ class EventApplier:
                         subscription_id=str(sub.id),
                         payment_id=event.payment.id if event.payment else None,
                     )
+                    if not applied:
+                        assert d.charge_interval is not None
+                        await self._return_charge(uow, sub, event, d.charge_interval)
                 break
+        if applied and was_incomplete and sub.state.status is SubStatus.ACTIVE:
+            await self._close_other_checkouts(uow, sub, event.event_id)
         if applied and change is not None and d.change_status is not None:
             await uow.changes.set_status(change.id, d.change_status)
         if (
@@ -331,6 +349,56 @@ class EventApplier:
             if old is not None:
                 await release_deferred(uow, old, self._b.clock.now())
         return PROCESSED
+
+    async def _return_charge(
+        self, uow: UnitOfWork, sub: SubscriptionRecord, event: GatewayEvent, interval: Interval
+    ) -> None:
+        """A captured charge that gives the customer nothing (it is already recorded, with its
+        invoice): stop the mandate so it cannot charge again, and refund it in full."""
+        assert event.payment is not None and event.subscription is not None
+        payment = await uow.payments.by_gateway_id(event.payment.id)
+        assert payment is not None
+        now = self._b.clock.now()
+        mandate = event.subscription.id
+        await uow.jobs.enqueue(
+            GATEWAY_CANCEL,
+            {"gateway_subscription_id": mandate, "at_cycle_end": False},
+            now,
+            f"{GATEWAY_CANCEL}:{mandate}:0",
+        )
+        key = f"unused:{event.payment.id}"
+        await uow.jobs.enqueue(
+            REFUND_ISSUE,
+            {
+                "subscription_id": str(sub.id),
+                "payment_id": str(payment.id),
+                "amount": int(payment.amount_paise),
+                "reason": "unused_charge",
+                "refund_key": key,
+                "interval": interval.value,
+            },
+            now,
+            f"{REFUND_ISSUE}:{key}",
+        )
+        log.warning(
+            "unused_charge_refunded",
+            subscription_id=str(sub.id),
+            payment_id=event.payment.id,
+            status=sub.state.status.value,
+        )
+
+    async def _close_other_checkouts(
+        self, uow: UnitOfWork, paid: SubscriptionRecord, cause_ref: str
+    ) -> None:
+        """One checkout was paid: the account's other unpaid ones must not be approved later."""
+        for other in await uow.subscriptions.list_open_for_account(paid.billing_account_id):
+            if other.id == paid.id or other.state.status is not SubStatus.INCOMPLETE:
+                continue
+            locked = await uow.subscriptions.lock(other.id)
+            if locked is not None and locked.state.status is SubStatus.INCOMPLETE:
+                await apply_transition(
+                    uow, self._b, locked, AuthorisationTimedOut(), cause_ref=cause_ref
+                )
 
     async def _apply_link_paid(self, uow: UnitOfWork, event: GatewayEvent) -> str:
         """An organisation paid an invoice through its payment link."""

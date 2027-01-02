@@ -207,6 +207,23 @@ async def test_block_and_unblock_set_the_flag_and_the_audit(env: Env) -> None:
     assert block[0].before == {"blocked": False} and block[0].after == {"blocked": True}
 
 
+async def test_a_wallet_topup_is_not_refunded_from_here(env: Env) -> None:
+    """Its credits would stay in the wallet: refuse before any money moves."""
+    await env.activate()
+    payment = str(await env.scalar("SELECT id FROM billing.payments"))
+    async with env.migrator_engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE billing.payments SET purpose = 'topup'"))
+    async with env.api() as http:
+        r = await http.post(
+            f"{ADMIN}/refunds",
+            json={"payment_id": payment, "amount_paise": 100, "reason": "goodwill"},
+            headers=staff(),
+        )
+    assert r.status_code == 422 and "top-up" in r.json()["detail"]
+    await env.run_jobs()
+    assert not [c for c in env.gateway.calls if c[0] == "refund_payment"]
+
+
 async def test_a_refund_is_queued_bounded_and_issued_with_a_credit_note(env: Env) -> None:
     await env.activate()
     payment = str(await env.scalar("SELECT id FROM billing.payments"))

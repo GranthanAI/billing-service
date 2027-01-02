@@ -390,6 +390,15 @@ class OrgBilling:
             minimum = plan.plan.min_seats or 1
             if seats < minimum:
                 raise ValidationFailed(f"this plan needs at least {minimum} seats")
+            changes_renewal = seats != (sub.pending_seats or sub.seats)
+            if changes_renewal and sub.state.current_period_end is not None:
+                renewal = await uow.invoices.for_period(sub.id, sub.state.current_period_end)
+                if renewal is not None and renewal.status not in ("paid", "void"):
+                    # it was issued for the seats as they were: paying it would buy another number
+                    raise ChangePending(
+                        f"renewal invoice {renewal.number} is already issued; "
+                        "pay it first, then change the seats"
+                    )
             if seats < sub.seats:
                 await uow.subscriptions.save(replace(sub, pending_seats=seats))
                 await uow.audit.record(

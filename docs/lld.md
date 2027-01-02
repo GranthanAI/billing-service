@@ -129,7 +129,8 @@ The transition table in `domain/subscription.py` is the only place status change
 | `past_due` | `grace_until` passed | `suspended` | `subscription.changed` (entitlements to Free) |
 | `suspended` | charge captured | `active` | `subscription.changed` |
 | `past_due`, `suspended` | Razorpay `halted` | `ended` | cancel at Razorpay; `subscription.changed` |
-| `active`, `past_due` | user cancels | `cancelling` | Razorpay cancel at cycle end |
+| `active` | user cancels | `cancelling` | Razorpay cancel at cycle end |
+| `past_due` | user cancels | `cancelling` | Razorpay cancel now (the paid period is over; a retried charge must not succeed) |
 | `cancelling` | period end reached | `ended` | `subscription.changed` |
 | `active` | upgrade paid | `active` | `plan_version_id` and mandate switched now; period restarts; old period's unused days refunded |
 | `active` | downgrade requested | `active` | `pending_plan_version_id` set; applied at period end |

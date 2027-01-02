@@ -312,7 +312,9 @@ RETENTION: tuple[tuple[str, str, str, int], ...] = (
     ("processed_events", "processed_at", "true", 30),
     ("outbox", "published_at", "published_at IS NOT NULL", 7),
     ("idempotency_keys", "created_at", "true", 1),
-    ("jobs", "run_at", "status = 'done'", 14),
+    # longer than a month: a done row is what stops a monthly job (wallet.mtd_reset, storage.bill)
+    # from being scheduled a second time in the same month
+    ("jobs", "run_at", "status = 'done'", 40),
     ("webhook_inbox", "received_at", "status IN ('processed', 'ignored')", 180),
 )
 PRUNE_BATCH = 5000

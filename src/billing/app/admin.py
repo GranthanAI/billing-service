@@ -201,6 +201,11 @@ class AdminService:
             payment = await uow.payments.get(payment_id)
             if payment is None:
                 raise NotFound("payment not found")
+            if payment.purpose == "topup":
+                # a refund here would give the money back and leave the credits in the wallet
+                raise ValidationFailed(
+                    "a wallet top-up cannot be refunded here: its credits would stay in the wallet"
+                )
             done = await uow.refunds.total_for_payment(payment_id)
             remaining = int(payment.amount_paise) - int(done)
             if amount > remaining:

@@ -383,6 +383,55 @@ async def test_change_pending_and_same_plan(env: Env) -> None:
     assert await env.scalar("SELECT status FROM billing.subscription_changes") == "abandoned"
 
 
+def refunds(env: Env) -> list[tuple[str, int]]:
+    return [(c[1][0], c[1][1]) for c in env.gateway.calls if c[0] == "refund_payment"]  # type: ignore[index]
+
+
+async def test_a_second_paid_checkout_is_cancelled_and_refunded(env: Env) -> None:
+    """Two tabs: both mandates are approved. One buys the plan, the other must cost nothing."""
+    first, second = await env.checkout(), await env.checkout("max")
+    one, two = first.gateway_subscription_id, second.gateway_subscription_id
+    auth1, charged1, _, _ = env.gateway.pay_checkout(one, PRO_MONTH)
+    auth2, charged2, paid2, _ = env.gateway.pay_checkout(two, MAX_MONTH)
+    await env.deliver(auth1, charged1, auth2, charged2)
+    await env.process()
+    await env.run_jobs()
+
+    assert await env.plan_code() == "pro"
+    assert await count(env, "subscriptions", "status = 'active'") == 1
+    assert refunds(env) == [(paid2, MAX_MONTH)]
+    assert env.gateway.subscriptions[two].status == "cancelled"
+    assert env.gateway.subscriptions[one].status == "active"
+    assert await unbalanced(env) == []
+
+    await env.deliver(charged2.again())  # a redelivery refunds nothing more
+    await env.process()
+    await env.run_jobs()
+    assert len(refunds(env)) == 1
+
+
+async def test_an_upgrade_paid_while_past_due_is_applied(env: Env) -> None:
+    old = (await env.activate()).gateway_subscription_id
+    upgrade = await env.service.change_plan(env.user, "max", Interval.MONTH)
+    await env.deliver(env.gateway.fail(old))
+    await env.process()
+    assert await env.status() == "past_due"
+    auth, charged, _, _ = env.gateway.pay_checkout(upgrade.gateway_subscription_id, MAX_MONTH)
+    await env.deliver(auth, charged)
+    await env.process()
+    assert (await env.status(), await env.plan_code()) == ("active", "max")
+    assert await unbalanced(env) == []
+
+
+async def test_cancelling_while_past_due_stops_the_mandate_now(env: Env) -> None:
+    mandate = (await env.activate()).gateway_subscription_id
+    await env.deliver(env.gateway.fail(mandate))
+    await env.process()
+    await env.service.cancel(env.user)
+    await env.run_jobs()
+    assert ("cancel_subscription", (mandate, False)) in env.gateway.calls
+
+
 async def test_change_needs_an_active_subscription(env: Env) -> None:
     with pytest.raises(SubscriptionStateError):
         await env.service.change_plan(env.user, "max", Interval.MONTH)

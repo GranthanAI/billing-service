@@ -250,7 +250,10 @@ def transition(
         case UserCancelled():
             if s in (SubStatus.ACTIVE, SubStatus.PAST_DUE):
                 new = replace(state, status=SubStatus.CANCELLING, grace_until=None)
-                return TransitionResult(new, (*_cancel(state, True), _CHANGED))
+                # past due: the paid period is over, so a retry of the failed charge at Razorpay
+                # must not succeed after the cancellation. Stop the mandate now.
+                at_cycle_end = s is SubStatus.ACTIVE
+                return TransitionResult(new, (*_cancel(state, at_cycle_end), _CHANGED))
         case CancelledExternally():
             if s in (SubStatus.ACTIVE, SubStatus.PAST_DUE):
                 new = replace(state, status=SubStatus.CANCELLING, grace_until=None)
@@ -274,7 +277,8 @@ def transition(
                 )
                 return TransitionResult(new, (_CHANGED,))
         case UpgradeCharged():
-            if s is SubStatus.ACTIVE:
+            # also after a failed renewal: the upgrade was opened while active and is paid now
+            if s in (SubStatus.ACTIVE, SubStatus.PAST_DUE, SubStatus.SUSPENDED):
                 effects: list[Effect] = list(_cancel(state, False))
                 # a downgrade mandate that was waiting would otherwise charge later
                 if state.next_gateway_subscription_id is not None:
@@ -290,6 +294,8 @@ def transition(
                 effects.append(_CHANGED)
                 new = replace(
                     state,
+                    status=SubStatus.ACTIVE,
+                    grace_until=None,
                     plan_version_id=trigger.new_plan_version_id,
                     interval=trigger.new_interval or state.interval,
                     gateway_subscription_id=trigger.new_gateway_subscription_id,

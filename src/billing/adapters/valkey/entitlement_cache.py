@@ -103,6 +103,7 @@ def decode(raw: str) -> Entitlement:
 
 log = structlog.get_logger()
 RECONNECT_MAX_SECONDS = 10.0
+QUIET_WAIT_SECONDS = 30.0
 
 
 class ValkeyEntitlementCache:
@@ -131,8 +132,11 @@ class ValkeyEntitlementCache:
                 await pubsub.subscribe(keys.ENT_INVALIDATE_CHANNEL)
                 yield None
                 backoff = 0.5
-                async for message in pubsub.listen():
-                    if message["type"] == "message":
+                while True:
+                    # not listen(): the client's 5 s socket timeout would end it whenever no plan
+                    # changes for 5 s. Here a quiet wait is just None, and a lost server raises.
+                    message = await pubsub.get_message(timeout=QUIET_WAIT_SECONDS)
+                    if message is not None and message["type"] == "message":
                         yield UUID(message["data"])
             except asyncio.CancelledError:
                 raise

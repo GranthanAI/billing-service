@@ -292,10 +292,10 @@ async def test_housekeeping_removes_only_what_is_past_its_window(env: Env) -> No
             "VALUES ('hk', :k, 'h', :t)", k=tag, t=age,
         )  # fmt: skip
     for tag, status, age in (
-        ("old-done", "done", ago(days=15)),
-        ("new-done", "done", ago(days=13)),
-        ("old-dead", "dead", ago(days=15)),
-        ("old-queued", "queued", ago(days=15)),
+        ("old-done", "done", ago(days=41)),
+        ("new-done", "done", ago(days=39)),
+        ("old-dead", "dead", ago(days=41)),
+        ("old-queued", "queued", ago(days=41)),
     ):
         await put(
             "INSERT INTO billing.jobs (kind, dedupe_key, run_at, status) VALUES ('hk', :k, :t, :s)",

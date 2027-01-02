@@ -126,7 +126,8 @@ def test_user_cancel(status: SubStatus) -> None:
     r = transition(st(status), UserCancelled(), T0)
     assert r.state.status is SubStatus.CANCELLING
     assert r.state.grace_until is None
-    assert r.effects == (CancelMandate("sub_1", True), CH)
+    # past due: nothing paid is left, so a retried charge must not succeed after the cancellation
+    assert r.effects == (CancelMandate("sub_1", status is SubStatus.ACTIVE), CH)
 
 
 @pytest.mark.parametrize("status", [SubStatus.ACTIVE, SubStatus.PAST_DUE])
@@ -171,6 +172,18 @@ def test_upgrade_refund_example() -> None:
     assert r.state.last_period_paid == 149900
     assert r.state.pending_plan_version_id is None
     assert r.effects == (CancelMandate("sub_1", False), IssueRefund(Paise(24950), "upgrade"), CH)
+
+
+@pytest.mark.parametrize("status", GRACE_STATUSES)
+def test_an_upgrade_paid_after_a_failed_renewal_applies_without_a_refund(
+    status: SubStatus,
+) -> None:
+    now = T0 + DAY30 + timedelta(days=1)  # the period that was paid is over
+    up = UpgradeCharged(MAX, "sub_2", now, now + DAY30, Paise(149900))
+    r = transition(st(status), up, now)
+    assert (r.state.status, r.state.plan_version_id) == (SubStatus.ACTIVE, MAX)
+    assert r.state.grace_until is None
+    assert r.effects == (CancelMandate("sub_1", False), CH)
 
 
 def test_upgrade_changes_interval_and_cancels_waiting_mandate() -> None:
@@ -285,12 +298,14 @@ LEGAL = {
         "GatewayHalted",
         "UserCancelled",
         "CancelledExternally",
+        "UpgradeCharged",
     },
     SubStatus.SUSPENDED: {
         "AccountDeleted",
         "ChargeCaptured",
         "GatewayHalted",
         "CancelledExternally",
+        "UpgradeCharged",
     },
     SubStatus.CANCELLING: {"AccountDeleted", "PeriodEnded", "Resumed", "NextMandateCharged"},
     SubStatus.ENDED: set(),
