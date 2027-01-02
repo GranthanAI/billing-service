@@ -1,11 +1,13 @@
 """Read models for the admin console and the user's own account views (raw SQL, JSON-ready rows)."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection
+
+from billing.domain.calendar import IST
 
 LIVE = "('active', 'past_due', 'suspended', 'cancelling')"
 
@@ -142,6 +144,103 @@ class SqlAdminRepo:
                 **window,
             )
         return await self.provider_costs_between(start, end)
+
+    async def analytics(self, today: date, days: int) -> dict[str, Any]:
+        """Money is what customers paid (GST included) when it was captured, and refunds on the day
+        they were made; failed refunds moved nothing. Totals only."""
+        first_day = today - timedelta(days=2 * days - 1)
+        period_start = datetime.combine(today - timedelta(days=days - 1), time(), tzinfo=IST)
+        tomorrow = datetime.combine(today + timedelta(days=1), time(), tzinfo=IST)
+        monday = today - timedelta(days=today.weekday())
+        year_ago = date(today.year - 1, today.month, 1)
+        return {
+            "totals": (
+                await self._all(
+                    """
+                    SELECT coalesce(sum(amount_paise), 0)::bigint AS gross_paise,
+                           count(*) AS payments,
+                           count(DISTINCT billing_account_id) AS paying_accounts,
+                           coalesce(sum(amount_paise) FILTER (WHERE gateway = 'simulator'), 0)
+                             ::bigint AS simulated_paise,
+                           (SELECT coalesce(sum(amount_paise), 0)::bigint FROM billing.refunds
+                             WHERE status <> 'failed') AS refunds_paise
+                      FROM billing.payments
+                    """
+                )
+            )[0],
+            "daily": await self._money_by("day", first_day, today),
+            "weekly": await self._money_by("week", monday - timedelta(weeks=12), today),
+            "monthly": await self._money_by("month", year_ago, today),
+            "ai_by_provider": await self.provider_costs_between(period_start, tomorrow),
+            "ai_by_model": await self._all(
+                "SELECT coalesce(model, 'unknown') AS key, sum(cost_micro_inr)::bigint "
+                "AS cost_micro_inr, count(*) AS events, "
+                "sum(input_tokens::bigint + output_tokens + aux_input_tokens + aux_output_tokens)"
+                "::bigint AS tokens "
+                "FROM billing.usage_events WHERE occurred_at >= :s AND occurred_at < :e "
+                "GROUP BY 1 ORDER BY 2 DESC LIMIT 20",
+                s=period_start,
+                e=tomorrow,
+            ),
+            "by_purpose": await self._all(
+                "SELECT purpose AS key, sum(amount_paise)::bigint AS gross_paise, "
+                "count(*) AS payments FROM billing.payments WHERE captured_at >= :s "
+                "GROUP BY 1 ORDER BY 2 DESC",
+                s=period_start,
+            ),
+            # What live subscriptions bring in each month: a yearly price counts as a twelfth.
+            "subscriptions": await self._all(
+                """
+                SELECT pv.plan_code AS plan, count(*) AS subscriptions,
+                       sum(s.seats)::bigint AS seats,
+                       coalesce(sum(s.seats * CASE WHEN s.interval = 'year'
+                                    THEN pv.price_year_paise / 12 ELSE pv.price_month_paise END), 0)
+                         ::bigint AS monthly_paise
+                  FROM billing.subscriptions s
+                  JOIN billing.plan_versions pv ON pv.id = s.plan_version_id
+                 WHERE s.status IN ('active', 'past_due', 'cancelling')
+                 GROUP BY 1 ORDER BY 4 DESC, 1
+                """
+            ),
+        }
+
+    async def _money_by(self, unit: str, start: date, today: date) -> list[dict[str, Any]]:
+        """One row per India day, week (from Monday) or month from `start` to
+        today, gaps filled with zeros."""
+        if unit not in ("day", "week", "month"):
+            raise ValueError(unit)
+        bucket = f"date_trunc('{unit}', {{}} AT TIME ZONE 'Asia/Kolkata')::date"
+        return await self._all(
+            f"""
+            WITH b AS (
+              SELECT generate_series(CAST(:start AS date), CAST(:today AS date),
+                                     interval '1 {unit}')::date AS bucket
+            ), p AS (
+              SELECT {bucket.format("captured_at")} AS bucket, sum(amount_paise) AS gross,
+                     sum(coalesce(fee_paise, 0) + coalesce(fee_gst_paise, 0)) AS fees,
+                     count(*) AS n, count(DISTINCT billing_account_id) AS payers
+                FROM billing.payments WHERE captured_at >= :since GROUP BY 1
+            ), r AS (
+              SELECT {bucket.format("created_at")} AS bucket, sum(amount_paise) AS refunded
+                FROM billing.refunds WHERE created_at >= :since AND status <> 'failed' GROUP BY 1
+            ), u AS (
+              SELECT {bucket.format("occurred_at")} AS bucket, sum(cost_micro_inr) AS cost,
+                     count(*) FILTER (WHERE kind = 'message') AS answers
+                FROM billing.usage_events WHERE occurred_at >= :since GROUP BY 1
+            )
+            SELECT b.bucket AS {unit}, coalesce(p.gross, 0)::bigint AS gross_paise,
+                   coalesce(r.refunded, 0)::bigint AS refunds_paise,
+                   coalesce(p.fees, 0)::bigint AS fees_paise, coalesce(p.n, 0) AS payments,
+                   coalesce(p.payers, 0) AS payers, coalesce(u.cost, 0)::bigint AS cost_micro_inr,
+                   coalesce(u.answers, 0) AS answers
+              FROM b LEFT JOIN p USING (bucket) LEFT JOIN r USING (bucket)
+                     LEFT JOIN u USING (bucket)
+             ORDER BY b.bucket
+            """,
+            start=start,
+            today=today,
+            since=datetime.combine(start, time(), tzinfo=IST),
+        )
 
     async def provider_costs_between(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         """Cost per provider; events recorded before the breakdown existed fall back to the

@@ -108,6 +108,17 @@ class AdminService:
         async with self._uow() as uow:
             return await uow.admin.costs(lo, hi, by)
 
+    async def analytics(self, days: int) -> dict[str, Any]:
+        """Earnings, subscriptions and AI cost for the overview, in India days. `daily` covers twice
+        the period, so the caller can compare it with the one before."""
+        now = self._clock.now().astimezone(IST)
+        async with self._uow() as uow:
+            return {
+                "today": now.date(),
+                "days": days,
+                **await uow.admin.analytics(now.date(), days),
+            }
+
     async def reconciliation(self, run_date: date) -> list[dict[str, Any]]:
         async with self._uow() as uow:
             return await uow.admin.latest_reconciliation(run_date)

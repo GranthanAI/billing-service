@@ -142,6 +142,13 @@ async def costs(
     return _json({"by": by, "from": from_, "to": to, "rows": await svc.costs(from_, to, by)})
 
 
+@router.get("/analytics")
+async def analytics(
+    _: Reader, svc: Svc, days: Annotated[int, Query(ge=7, le=90)] = 30
+) -> JSONResponse:
+    return _json(await svc.analytics(days))
+
+
 @router.get("/reconciliation")
 async def reconciliation(
     _: Reader, svc: Svc, date_: Annotated[date, Query(alias="date")]
